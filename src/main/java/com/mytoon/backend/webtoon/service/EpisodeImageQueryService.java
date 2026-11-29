@@ -55,13 +55,16 @@ public class EpisodeImageQueryService {
     // 검사 순서가 중요하다: 존재 여부(404) -> PUBLIC 1화 허용 -> 비회원(401) -> PREVIEW(403)
     private void checkReadable(Long webtoonId, Long episodeId, boolean isLoggedIn) {
         Episode episode = episodeRepository.findByIdAndWebtoonId(episodeId, webtoonId)
-                .filter(found -> found.getStatus() != EpisodeStatus.DRAFT) // DRAFT는 존재 자체를 숨김
+                .filter(found -> found.getStatus() != EpisodeStatus.DRAFT) // DRAFT는 존재 자체를 숨김 , 회차를 조회 결과가 없는것처럼 만들어서 404가 나옴
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 회차입니다."));
+        // 이 시점에는 회원이든 비회원이든 똑같고 isLoggedIn을 아직 보지않는다
+        // 403은 "존재는 알려줘도 되는 회차"인 PREVIEW에만 쓴다 , 회원에게 403을 주면 "작업 중인 5화가 있다"는 사실이 새어나간다
 
         if (episode.getStatus() == EpisodeStatus.PUBLIC && episode.getEpisodeNumber() == 1) {
             return;
         }
-        if (!isLoggedIn) {
+
+        if (!isLoggedIn) { // 비로그인 유저
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
         }
         if (episode.getStatus() == EpisodeStatus.PREVIEW) { // 잉크 구매는 Phase 2: 지금은 구매한 사람이 없으므로 모두 차단
