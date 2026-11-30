@@ -20,6 +20,7 @@ export default function MainPage() {
     posterImageUrl: webtoon.posterImageUrl,
     viewHref: `/webtoons/${webtoon.id}/episodes/1`,
     detailHref: `/webtoons/${webtoon.id}`,
+    comingSoon: webtoon.comingSoon,
   }))
 
   return (
@@ -62,12 +63,16 @@ export default function MainPage() {
         <section id="explore" className="main-section">
           <h2 className="main-section__title">작품 탐색</h2>
           <div className="webtoon-grid">
-            <WebtoonCard
-              id={mockWebtoon.id}
-              title={mockWebtoon.title}
-              authorName={mockWebtoon.authorName}
-              coverGradient={mockWebtoon.coverGradient}
-            />
+            {heroSlides.map((webtoon) => (
+              <WebtoonCard
+                key={webtoon.id}
+                id={webtoon.id}
+                title={webtoon.title}
+                authorName={webtoon.authorName}
+                coverGradient={webtoon.coverGradient}
+                comingSoon={webtoon.comingSoon}
+              />
+            ))}
           </div>
         </section>
       </div>

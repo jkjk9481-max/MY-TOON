@@ -3,6 +3,7 @@ package com.mytoon.backend.webtoon.controller;
 import java.util.List;
 
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
@@ -10,9 +11,12 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import com.mytoon.backend.mission.service.MissionService;
 import com.mytoon.backend.webtoon.controller.dto.EpisodeAccessResponse;
 import com.mytoon.backend.webtoon.controller.dto.EpisodeImageOrderResponse;
 import com.mytoon.backend.webtoon.service.EpisodeImageQueryService;
@@ -27,6 +31,7 @@ public class EpisodeController {
 
     private final EpisodeQueryService episodeQueryService;
     private final EpisodeImageQueryService episodeImageQueryService;
+    private final MissionService missionService;
 
     @GetMapping
     // Authentication == "이 요청을 보낸 사람이 누구인지"대한 정보 객체 
@@ -49,6 +54,16 @@ public class EpisodeController {
         MediaType contentType = MediaTypeFactory.getMediaType(resource) // 파일 확장자로 Content-Type 결정
                 .orElse(MediaType.APPLICATION_OCTET_STREAM);
         return ResponseEntity.ok().contentType(contentType).body(resource);
+    }
+
+    // 프론트가 "마지막 컷까지 봤다"고 판단하면 호출. 완독 미션(연속 3일 -> 잉크 보상)에 반영된다
+    @PostMapping("/{episodeId}/complete")
+    public void complete(@PathVariable Long webtoonId, @PathVariable Long episodeId, Authentication authentication) {
+        if (!isLoggedIn(authentication)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        }
+        Long userId = (Long) authentication.getPrincipal();
+        missionService.completeEpisode(userId, webtoonId, episodeId);
     }
 
     private boolean isLoggedIn(Authentication authentication) {

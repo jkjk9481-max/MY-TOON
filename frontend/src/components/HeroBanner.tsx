@@ -13,6 +13,7 @@ export interface HeroSlide {
   posterImageUrl?: string
   viewHref: string
   detailHref: string
+  comingSoon?: boolean
 }
 
 const AUTOPLAY_INTERVAL_MS = 8000
@@ -85,7 +86,10 @@ export default function HeroBanner({ slides }: { slides: HeroSlide[] }) {
             <div className="hero__layout page-container">
               <div className="hero__text">
                 <span className="hero__brand">MY-TOON ORIGINAL</span>
-                <h1 className="hero__title">{slide.title}</h1>
+                <h1 className="hero__title">
+                  {slide.title}
+                  {slide.comingSoon && <span className="hero__badge">준비중</span>}
+                </h1>
                 <ul className="hero__genres">
                   {slide.genres.map((genre) => (
                     <li key={genre} className="hero__genre">
@@ -97,20 +101,32 @@ export default function HeroBanner({ slides }: { slides: HeroSlide[] }) {
                 <p className="hero__description">{slide.description}</p>
                 <div className="hero__actions">
                   {/* 비활성 슬라이드의 버튼은 화면에 안 보이므로 탭 순서에서도 제외한다 */}
-                  <Link
-                    to={slide.viewHref}
-                    className="hero__button hero__button--primary"
-                    tabIndex={isActive ? undefined : -1}
-                  >
-                    감상하기
-                  </Link>
-                  <Link
-                    to={slide.detailHref}
-                    className="hero__button hero__button--secondary"
-                    tabIndex={isActive ? undefined : -1}
-                  >
-                    작품 상세 보기
-                  </Link>
+                  {slide.comingSoon ? (
+                    <span className="hero__button hero__button--primary hero__button--disabled" aria-disabled="true">
+                      감상하기
+                    </span>
+                  ) : (
+                    <Link
+                      to={slide.viewHref}
+                      className="hero__button hero__button--primary"
+                      tabIndex={isActive ? undefined : -1}
+                    >
+                      감상하기
+                    </Link>
+                  )}
+                  {slide.comingSoon ? (
+                    <span className="hero__button hero__button--secondary hero__button--disabled" aria-disabled="true">
+                      작품 상세 보기
+                    </span>
+                  ) : (
+                    <Link
+                      to={slide.detailHref}
+                      className="hero__button hero__button--secondary"
+                      tabIndex={isActive ? undefined : -1}
+                    >
+                      작품 상세 보기
+                    </Link>
+                  )}
                 </div>
               </div>
 

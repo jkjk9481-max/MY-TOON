@@ -13,6 +13,8 @@ export interface MockWebtoon {
   coverGradient: string
   // 실제 포스터 이미지가 준비되면 이 값만 채우면 된다 (없으면 placeholder가 렌더링됨).
   posterImageUrl?: string
+  // 아직 회차가 없어 감상/상세 진입이 불가능한 작품 (버튼 비활성 + "준비중" 배지)
+  comingSoon?: boolean
 }
 
 export const mockWebtoon: MockWebtoon = {
@@ -27,5 +29,18 @@ export const mockWebtoon: MockWebtoon = {
   posterImageUrl: '/poster-main.png',
 }
 
+export const mockWebtoonComingSoon: MockWebtoon = {
+  id: 2,
+  title: '그 시절의 나',
+  authorName: '도윤',
+  genres: ['로맨스', '청춘', '일상', '성장'],
+  tagline: '서툴렀기에 더 선명했던, 우리의 첫사랑.',
+  description:
+    '스물넷, 특별할 것 없던 일상을 보내던 이민수. 우연히 시작한 편의점 야간 아르바이트에서 아침 교대 알바생 이주은을 만난다. 마스크 너머로 시작된 작은 관심, 서툰 표현과 엇갈리는 마음. 그렇게 평범했던 그의 일상에 첫사랑이 찾아온다.',
+  coverGradient: 'linear-gradient(135deg, #7c2d4a 0%, #0a0e1a 60%, #f472b6 140%)',
+  posterImageUrl: '/poster-2.png',
+  comingSoon: true,
+}
+
 // 메인 배너는 여러 작품을 받을 수 있는 구조로 만들어서, 나중에 작품이 늘어나면 그대로 슬라이드가 된다.
-export const heroSlides = [mockWebtoon]
+export const heroSlides = [mockWebtoon, mockWebtoonComingSoon]

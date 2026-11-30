@@ -66,6 +66,8 @@ public class EpisodeImageService {
             List<EpisodeImage> saved = transactionTemplate.execute(status -> {
                 episodeImageRepository.deleteByEpisodeId(episodeId);
                 episodeImageRepository.flush();
+                // Hibernate는 save()나 delete()를 호출해도 SQL을 바로 DB에 보내는게아니라 , "할 일 목록"에 적어두기만한다
+                // 이 목록에 쌓인 SQL들을 실제로 DB에 전송하는 행위를 flush라고한다
                 Episode episodeRef = episodeRepository.getReferenceById(episodeId);
                 List<EpisodeImage> newImages = pending.stream()
                         .map(p -> EpisodeImage.builder()

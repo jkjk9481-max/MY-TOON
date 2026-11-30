@@ -1,6 +1,7 @@
 package com.mytoon.backend.user.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -54,4 +55,31 @@ public class User {
     // 필드값을 채워주는 훅(hook)정도로 이해
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    @Column(name = "ink_balance", nullable = false)
+    private int inkBalance;
+
+    @Column(name = "mission_streak_days", nullable = false)
+    private int missionStreakDays;
+
+    // 마지막으로 완독 미션에 성공한 날짜. 오늘 날짜와 비교해 연속 여부를 판단한다
+    @Column(name = "last_mission_date")
+    private LocalDate lastMissionDate;
+
+    // 보상을 마지막으로 받은 연-월 ("2026-11" 형식). 이번 달과 다르면 아직 이번 달엔 못 받은 것
+    @Column(name = "last_claimed_month", length = 7)
+    private String lastClaimedMonth;
+
+    public void addInk(int amount) {
+        this.inkBalance += amount;
+    }
+
+    public void recordMissionDay(int streakDays, LocalDate missionDate) {
+        this.missionStreakDays = streakDays;
+        this.lastMissionDate = missionDate;
+    }
+
+    public void markMonthClaimed(String yearMonth) {
+        this.lastClaimedMonth = yearMonth;
+    }
 }

@@ -62,6 +62,7 @@ public class AuthService {
                         .email(email)
                         .role(Role.USER)
                         .status(UserStatus.ACTIVE)
+                        .inkBalance(4) // 가입 축하 잉크
                         .build()
         );
 

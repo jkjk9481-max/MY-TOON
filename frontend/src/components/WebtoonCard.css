@@ -6,6 +6,7 @@
 }
 
 .webtoon-card__cover {
+  position: relative;
   width: 100%;
   aspect-ratio: 3 / 4;
   border-radius: 10px;
@@ -17,6 +18,27 @@
 
 .webtoon-card:hover .webtoon-card__cover {
   transform: translateY(-4px);
+}
+
+.webtoon-card--disabled {
+  cursor: not-allowed;
+}
+
+.webtoon-card--disabled .webtoon-card__cover {
+  opacity: 0.6;
+}
+
+.webtoon-card__badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(10, 14, 26, 0.75);
+  border: 1px solid var(--border);
+  color: var(--text-h);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .webtoon-card__title {

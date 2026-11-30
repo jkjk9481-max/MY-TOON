@@ -102,6 +102,18 @@
   letter-spacing: -0.5px;
 }
 
+.hero__badge {
+  margin-left: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .hero__genres {
   display: flex;
   flex-wrap: wrap;
@@ -193,6 +205,12 @@
 .hero__button:focus-visible {
   outline: 2px solid var(--accent-2);
   outline-offset: 2px;
+}
+
+.hero__button--disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 /* 포스터 영역: 세로형 포스터 이미지 비율(2:3)에 맞춰 박스를 만들어서 자르지 않고 그대로 보여준다.
