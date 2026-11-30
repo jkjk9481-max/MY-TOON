@@ -329,9 +329,8 @@
   `newEpisode`(164번째 줄)처럼 `EpisodeImage.builder()...save()`로 이미지 1장을 미리 넣어두는 헬퍼를 만들어서
   3개 테스트에 적용.
   **→ 2026-11-30에 완전히 해결됨** (아래 "2026-11-30 세션 결과" 참고, `./gradlew test` 99개 전체 BUILD SUCCESSFUL)
-- 아직 안 한 것: 업로드 API 자체의 통합 테스트(`AdminEpisodeImageControllerIntegrationTest` 같은 것 없음),
-  실제로 파일이 디스크에 써지는지/재업로드 시 전체 교체가 제대로 되는지 수동 검증, 코드 설명 4~5개 클래스,
-  이해도 퀴즈, 독립 과제. 컴파일은 성공 확인(`gradlew compileJava`)했지만 업로드 플로우 자체는 실행해본 적 없음
+- **업로드 API 통합 테스트 → 2026-11-30에 완료**(아래 "2026-11-30 세션 결과" 참고, `AdminEpisodeImageControllerIntegrationTest` 11개,
+  실제 파일 디스크 저장 확인 + 재업로드 전체 교체 과정에서 **실제 버그 발견·수정**함). 아직 안 한 것: 코드 설명 4~5개 클래스, 이해도 퀴즈, 독립 과제
 
 ## 2026-11-30 세션 결과 / 다음 세션 시작점 (아래 모든 "다음 할 일" 목록보다 우선)
 - 학습(코드 변경·테스트 실행 없음) + **같은 날 이어진 세션에서 독립 과제 완료**(아래 둘째 항목)
@@ -347,6 +346,18 @@
   유도), 코드는 도윤이 작성. 과정 중 Builder 패턴을 스스로 "내부 보조 객체"로 정확히 추론(`@Builder`가
   생성하는 `EpisodeImageBuilder` 내부 클래스, `protected` 생성자라 `new`가 막혀 있다는 것까지 설명 후 이해).
   `./gradlew test` 전체 **99개 BUILD SUCCESSFUL** 확인 (`DB_PASSWORD`, `JWT_SECRET` 둘 다 필요)
+- **업로드 API 통합 테스트 작성 + 실제 버그 발견·수정(같은 날 이어진 세션, 커밋 8daca04)**:
+  `AdminEpisodeImageControllerIntegrationTest` 11개(정상 업로드/파일 디스크 저장 확인/재업로드 전체 교체/
+  404·409/파일 검증 400 4종) 작성, 사용자 승인 받은 테스트 케이스 목록대로 AI가 초안 작성(지침 3번 — 테스트
+  코드 초안은 AI가 작성 가능). 재업로드 테스트가 실제로 **`uq_episode_images_episode_order` UNIQUE 제약 위반**을
+  잡아냄 — 원인은 `EpisodeImageService.upload()`에서 `deleteByEpisodeId()`(지연 처리)보다 `saveAll()`의
+  INSERT(`IDENTITY` 전략이라 id를 즉시 알아야 해서 flush 대기 없이 바로 실행)가 먼저 DB에 도착해서, 아직 안
+  지워진 기존 행과 새 행이 같은 `(episode_id, order)` 키로 충돌. 도윤이 원인을 스스로 추론함
+  (①IDENTITY라 id를 즉시 알아야 한다 → ②그래서 INSERT는 대기 없이 즉시 실행된다 → ③DELETE는 평범하게
+  대기 중이라 기존 행이 아직 남아있다 → ④그 상태에서 INSERT하면 UNIQUE 위반, 순서는 힌트 3단계 필요).
+  수정은 `deleteByEpisodeId(episodeId);` 다음 줄에 `episodeImageRepository.flush();` 한 줄 추가 — 도윤이
+  직접 작성. `./gradlew test` 전체 **110개 BUILD SUCCESSFUL** 확인. 10MB 초과 파일 테스트는 서블릿 레벨
+  `max-file-size` 제한에 먼저 걸려 400으로 떨어짐(서비스 코드의 자체 검증까지 안 가도 결과는 동일해서 문제 없음)
 - 다음 순서:
   1. 복습: ① 로그인 회원이 DRAFT / PREVIEW 회차를 요청할 때의 코드와 이유(상황 바꿔서)
      ② 보류 항목 10분: 만료 토큰 재시도로 전체 로그아웃되는 것이 왜 문제인지 본인 말로
