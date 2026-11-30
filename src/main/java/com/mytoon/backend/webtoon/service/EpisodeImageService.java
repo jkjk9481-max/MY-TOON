@@ -65,6 +65,7 @@ public class EpisodeImageService {
         try {
             List<EpisodeImage> saved = transactionTemplate.execute(status -> {
                 episodeImageRepository.deleteByEpisodeId(episodeId);
+                episodeImageRepository.flush();
                 Episode episodeRef = episodeRepository.getReferenceById(episodeId);
                 List<EpisodeImage> newImages = pending.stream()
                         .map(p -> EpisodeImage.builder()
