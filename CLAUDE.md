@@ -327,30 +327,31 @@
   요청해서 전부 409가 나옴 - 그 규칙보다 먼저 작성된 테스트라 전제가 깨짐). 도윤이 원인은 스스로
   찾음(해당 줄 정확히 지적). 힌트도 이미 줌: `EpisodeImageRepository`를 테스트에 `@Autowired`로 추가하고,
   `newEpisode`(164번째 줄)처럼 `EpisodeImage.builder()...save()`로 이미지 1장을 미리 넣어두는 헬퍼를 만들어서
-  3개 테스트에 적용. **2026-11-25에 독립 과제를 시작함**: "테스트가 통과하려면 뭘 준비해줘야 할까?"라는
-  질문을 던진 상태에서 도윤이 아직 답하기 전에 세션 종료(완성 코드/부분 코드 아직 안 줌, 지침 6번 ①단계).
-  **다음 세션은 바로 이 질문에서 이어서 시작** — 처음부터 다시 설명하지 말 것
+  3개 테스트에 적용.
+  **→ 2026-11-30에 완전히 해결됨** (아래 "2026-11-30 세션 결과" 참고, `./gradlew test` 99개 전체 BUILD SUCCESSFUL)
 - 아직 안 한 것: 업로드 API 자체의 통합 테스트(`AdminEpisodeImageControllerIntegrationTest` 같은 것 없음),
   실제로 파일이 디스크에 써지는지/재업로드 시 전체 교체가 제대로 되는지 수동 검증, 코드 설명 4~5개 클래스,
   이해도 퀴즈, 독립 과제. 컴파일은 성공 확인(`gradlew compileJava`)했지만 업로드 플로우 자체는 실행해본 적 없음
 
 ## 2026-11-30 세션 결과 / 다음 세션 시작점 (아래 모든 "다음 할 일" 목록보다 우선)
-- 학습만 진행함 (코드 변경·테스트 실행 없음)
+- 학습(코드 변경·테스트 실행 없음) + **같은 날 이어진 세션에서 독립 과제 완료**(아래 둘째 항목)
 - 복습(접근 규칙): 비회원의 PUBLIC 3화 401 / DRAFT 404 정답(4/5). 회원의 DRAFT 5화는 403으로 오답(1/5, 정답 404).
   "`checkReadable`의 DRAFT `filter`를 지우면?"은 어느 `if`에도 안 걸린다는 것까지 맞힘(4/5, 200 노출은 AI가 보충)
 - 보류 항목 재도전(`revoke()`를 만료 검사 위로 이동): 첫 호출(만료 401 + `noRollbackFor`로 폐기 커밋)과
   두 번째 호출(88행 → 전체 로그아웃)을 힌트로 맞힘 → 2등급. 남은 것: "왜 잘못인가"(만료 토큰은 발급에 쓰인 적이
   없는데 정상 사용자를 탈취범으로 오판). 아래 11-28 보류 기록의 "롤백 → 폐기 안 됨"은 현재 코드 흐름이 아님
+- **독립 과제 완료(빈칸 과제, 2등급→혼자 완성)**: `AdminEpisodeControllerIntegrationTest`에
+  `EpisodeImageRepository` 주입 + `saveImage(Episode)` 헬퍼(`EpisodeImage.builder().episode(__).order(1).path(__).build()`)를
+  도윤이 직접 작성, 실패하던 상태 전환 테스트 3개(`updateStatus_draftToPreview_returns200` 등 261~303번째 줄)에
+  `saveImage(ep);` 호출을 요청 전에 추가. AI는 질문·힌트만 제공(place to put the method, EpisodeImage 필드 확인
+  유도), 코드는 도윤이 작성. 과정 중 Builder 패턴을 스스로 "내부 보조 객체"로 정확히 추론(`@Builder`가
+  생성하는 `EpisodeImageBuilder` 내부 클래스, `protected` 생성자라 `new`가 막혀 있다는 것까지 설명 후 이해).
+  `./gradlew test` 전체 **99개 BUILD SUCCESSFUL** 확인 (`DB_PASSWORD`, `JWT_SECRET` 둘 다 필요)
 - 다음 순서:
   1. 복습: ① 로그인 회원이 DRAFT / PREVIEW 회차를 요청할 때의 코드와 이유(상황 바꿔서)
      ② 보류 항목 10분: 만료 토큰 재시도로 전체 로그아웃되는 것이 왜 문제인지 본인 말로
-  2. 빈칸 과제 (문제 제시 완료, 답 전, 완성 코드 주지 말 것): `AdminEpisodeControllerIntegrationTest`에
-     import 2개 + `@Autowired EpisodeImageRepository`(그대로 제공함), `newImage(Episode)`의
-     `.episode(__)/.order(__)/.path(__)` 빈칸 3개 + `updateStatus_draftToPreview_returns200`에 호출 한 줄.
-     참고 파일 `EpisodeImage.java`. 이후 나머지 두 실패 테스트에도 적용
-  3. `./gradlew test` 전체 실행 (`DB_PASSWORD`, `JWT_SECRET` 필요)
-  4. `/error` 401 변환 의심 문제를 실제 서버로 확인 후 설계 승인받고 수정
-  5. 이미지 업로드·조회 API 코드 설명(한 클래스씩), `uploads/` `.gitignore` 추가 결정
+  2. `/error` 401 변환 의심 문제를 실제 서버로 확인 후 설계 승인받고 수정
+  3. 이미지 업로드·조회 API 코드 설명(한 클래스씩), `uploads/` `.gitignore` 추가 결정
 
 ## 2026-11-28 세션 결과 (지난 기록)
 - 구현(컴파일만 성공, **테스트 미실행** — 작업 셸에 `DB_PASSWORD` 없음): 독자용 회차 이미지 조회 API
@@ -371,10 +372,8 @@
   "롤백 → 폐기 안 됨"까지 맞힘, 그 다음 두 번째 호출에서 막힘)
 
 ## 다음에 할 일 (다음 세션 시작 시 복습 퀴즈부터)
-- **최우선 1 (진행 중인 독립 과제, 바로 이어서)**: 웹툰 이미지 업로드 API 섹션의 "알려진 문제" 참고 —
-  상태 전환 테스트 3개 FAIL을 고치는 독립 과제. "테스트가 통과하려면 뭘 준비해줘야 할까?" 질문까지 던져놓고
-  답을 듣기 전에 세션이 끝남. 처음부터 다시 설명하지 말고 이 질문부터 이어서 시작할 것
-- **최우선 2 (다른 작업 들어가기 전에 반드시 완전히 정리)**: `AuthService.refresh()` / `noRollbackFor` 범위 문제
+- ~~최우선 1 (상태 전환 테스트 3개 FAIL 독립 과제)~~ **→ 2026-11-30 완료** (위 "2026-11-30 세션 결과" 참고)
+- **최우선 1 (다른 작업 들어가기 전에 반드시 완전히 정리)**: `AuthService.refresh()` / `noRollbackFor` 범위 문제
   (2026-11-18 복습에서 끝내 본인 말로 정리 못 하고 다음으로 미룸). 걸렸던 지점 요약:
   - `noRollbackFor(ResponseStatusException.class)`가 메서드 전체에 적용된다는 것 자체는 맞게 답함
   - 막혔던 지점: "코드상 위에 있는 분기(토큰 없음, A)가 먼저 실행되고 그 다음 분기(탈취 의심, B)가 실행된다"는

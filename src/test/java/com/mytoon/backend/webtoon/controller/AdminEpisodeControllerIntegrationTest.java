@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.UUID;
 
+import com.mytoon.backend.webtoon.entity.EpisodeImage;
+import com.mytoon.backend.webtoon.repository.EpisodeImageRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,6 +50,9 @@ class AdminEpisodeControllerIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EpisodeImageRepository episodeImageRepository;
 
     @AfterEach
     void cleanUp() {
@@ -166,6 +171,11 @@ class AdminEpisodeControllerIntegrationTest {
                 .webtoon(webtoon).episodeNumber(number).title(title).status(EpisodeStatus.DRAFT).build());
     }
 
+    private EpisodeImage saveImage(Episode episode) {
+        return episodeImageRepository.save(EpisodeImage.builder()
+                .episode(episode).order(1).path("그 시절").build());
+    }
+
     private org.springframework.test.web.servlet.ResultActions patchTitle(Long webtoonId, Long episodeId, String title) throws Exception {
         return mockMvc.perform(patch("/api/admin/webtoons/" + webtoonId + "/episodes/" + episodeId)
                 .header("Authorization", adminAuthHeader())
@@ -262,6 +272,7 @@ class AdminEpisodeControllerIntegrationTest {
     void updateStatus_draftToPreview_returns200() throws Exception {
         Webtoon webtoon = newWebtoon();
         Episode ep = newEpisode(webtoon, 1, "프롤로그");
+        saveImage(ep);
 
         patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PREVIEW\"}")
                 .andExpect(status().isOk())
@@ -273,6 +284,7 @@ class AdminEpisodeControllerIntegrationTest {
     void updateStatus_previewToPublic_returns200() throws Exception {
         Webtoon webtoon = newWebtoon();
         Episode ep = newEpisodeWithStatus(webtoon, 1, "프롤로그", EpisodeStatus.PREVIEW);
+        saveImage(ep);
 
         patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PUBLIC\"}")
                 .andExpect(status().isOk())
@@ -284,6 +296,7 @@ class AdminEpisodeControllerIntegrationTest {
     void updateStatus_draftToPublic_returns200() throws Exception {
         Webtoon webtoon = newWebtoon();
         Episode ep = newEpisode(webtoon, 1, "프롤로그");
+        saveImage(ep);
 
         patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PUBLIC\"}")
                 .andExpect(status().isOk())
