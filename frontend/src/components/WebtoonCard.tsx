@@ -6,17 +6,20 @@ export default function WebtoonCard({
   title,
   authorName,
   coverGradient,
+  posterImageUrl,
   comingSoon,
 }: {
   id: number
   title: string
   authorName: string
   coverGradient: string
+  posterImageUrl?: string
   comingSoon?: boolean
 }) {
   const content = (
     <>
       <div className="webtoon-card__cover" style={{ backgroundImage: coverGradient }}>
+        {posterImageUrl && <img className="webtoon-card__poster" src={posterImageUrl} alt={title} />}
         {comingSoon && <span className="webtoon-card__badge">준비중</span>}
       </div>
       <p className="webtoon-card__title">{title}</p>

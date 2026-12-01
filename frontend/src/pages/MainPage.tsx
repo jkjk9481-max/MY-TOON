@@ -70,6 +70,7 @@ export default function MainPage() {
                 title={webtoon.title}
                 authorName={webtoon.authorName}
                 coverGradient={webtoon.coverGradient}
+                posterImageUrl={webtoon.cardPosterImageUrl ?? webtoon.posterImageUrl}
                 comingSoon={webtoon.comingSoon}
               />
             ))}
