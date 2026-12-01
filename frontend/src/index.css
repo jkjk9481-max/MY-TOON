@@ -10,6 +10,10 @@
   --accent-2: #60a5fa;
   --accent-bg: rgba(59, 130, 246, 0.12);
   --accent-border: rgba(59, 130, 246, 0.4);
+  /* 보조 포인트 컬러 (로즈). 블루 하나로만 포인트를 주던 단조로움을 깨기 위한 두 번째 액센트 */
+  --accent-warm: #f472b6;
+  --accent-warm-bg: rgba(244, 114, 182, 0.12);
+  --accent-warm-border: rgba(244, 114, 182, 0.4);
   --shadow:
     rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
 
@@ -44,7 +48,45 @@
 
 body {
   margin: 0;
-  background: var(--bg);
+  /* 배경색을 html(:root)에서만 칠한다 - body에도 같은 색을 또 칠하면, 그게 body의 음수 z-index
+     자식(아래 글로우)보다 위에 그려져서 글로우가 완전히 가려지는 문제가 있었다 */
+}
+
+/* 은은한 배경 글로우 - 완전 단색이던 배경에 상시 보이는 색 포인트를 깔아준다.
+   fixed + 음수 z-index라 스크롤해도 제자리에 떠있고, 본문 콘텐츠보다 항상 뒤에 그려진다. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  width: 640px;
+  height: 640px;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+}
+
+body::before {
+  top: -140px;
+  left: -120px;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+body::after {
+  bottom: -140px;
+  right: -120px;
+  background: var(--accent-warm);
+  opacity: 0.45;
+}
+
+@media (max-width: 768px) {
+  body::before,
+  body::after {
+    width: 420px;
+    height: 420px;
+    filter: blur(100px);
+  }
 }
 
 * {

@@ -27,6 +27,7 @@
 
 .webtoon-card:hover .webtoon-card__cover {
   transform: translateY(-4px);
+  box-shadow: var(--shadow), rgba(244, 114, 182, 0.3) 0 0 0 1px, rgba(244, 114, 182, 0.35) 0 10px 28px -10px;
 }
 
 .webtoon-card--disabled {

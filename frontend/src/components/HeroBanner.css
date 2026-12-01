@@ -121,14 +121,16 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--text);
-  font-size: 14px;
 }
 
-.hero__genre + .hero__genre::before {
-  content: '·';
-  margin-right: 8px;
-  color: var(--text);
+.hero__genre {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--accent-warm-border);
+  background: var(--accent-warm-bg);
+  color: var(--text-h);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .hero__tagline {
