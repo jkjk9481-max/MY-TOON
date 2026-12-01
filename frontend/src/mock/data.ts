@@ -29,6 +29,7 @@ export const mockWebtoon: MockWebtoon = {
     '수년간의 경찰공무원 시험에서 번번이 실패한 이효섭. 꿈을 포기하려던 순간, 국가특별대응단이라는 새로운 기회가 찾아온다. 자신의 한계를 넘어서는 그의 도전이 시작된다.',
   coverGradient: 'linear-gradient(135deg, #1e3a8a 0%, #0a0e1a 60%, #3b82f6 140%)',
   posterImageUrl: '/poster-main.png',
+  cardPosterImageUrl: '/poster-main-explore.png',
 }
 
 export const mockWebtoonComingSoon: MockWebtoon = {
