@@ -74,6 +74,10 @@ public class User {
         this.inkBalance += amount;
     }
 
+    public void spendInk(int amount) {
+        this.inkBalance -= amount;
+    }
+
     public void recordMissionDay(int streakDays, LocalDate missionDate) {
         this.missionStreakDays = streakDays;
         this.lastMissionDate = missionDate;

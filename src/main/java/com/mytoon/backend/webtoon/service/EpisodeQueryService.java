@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import com.mytoon.backend.webtoon.controller.dto.EpisodeAccessResponse;
 import com.mytoon.backend.webtoon.entity.Episode;
 import com.mytoon.backend.webtoon.entity.EpisodeStatus;
+import com.mytoon.backend.webtoon.repository.EpisodePurchaseRepository;
 import com.mytoon.backend.webtoon.repository.EpisodeRepository;
 import com.mytoon.backend.webtoon.repository.WebtoonRepository;
 
@@ -21,16 +22,18 @@ public class EpisodeQueryService {
 
     private final EpisodeRepository episodeRepository;
     private final WebtoonRepository webtoonRepository;
+    private final EpisodePurchaseRepository episodePurchaseRepository;
 
-    public List<EpisodeAccessResponse> list(Long webtoonId, boolean isLoggedIn) {
+    public List<EpisodeAccessResponse> list(Long webtoonId, Long userId) {
         if (!webtoonRepository.existsById(webtoonId)) { // 요청한 작품 번호가 DB에 있는지 확인한다 없으면 404 던지고 에외
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "존재하지 않는 작품입니다.");
         }
 
+        boolean isLoggedIn = userId != null;
         // 그 작품의 회차를 전부(DRAFT / PREVIEW / PUBLIC 가릴 것 없이) 번호 순서로 DB에서 가져온다
         return episodeRepository.findByWebtoonIdOrderByEpisodeNumberAsc(webtoonId).stream()
                 .filter(episode -> isVisible(episode, isLoggedIn)) // 가져온 회차들 중에서 "이 사용자에게 보여줘도 되는것"만 걸러낸다
-                .map(episode -> toResponse(episode, isLoggedIn)) // 걸러진 회차들을 DTO로 변환
+                .map(episode -> toResponse(episode, userId)) // 걸러진 회차들을 DTO로 변환
                 .toList(); // 리스트로 모아서 돌려줌
     }
 
@@ -45,12 +48,14 @@ public class EpisodeQueryService {
         return true;
     }
 
-    private EpisodeAccessResponse toResponse(Episode episode, boolean isLoggedIn) {
+    private EpisodeAccessResponse toResponse(Episode episode, Long userId) {
         if (episode.getStatus() == EpisodeStatus.PREVIEW) {
-            return new EpisodeAccessResponse(episode.getEpisodeNumber(), episode.getTitle(), false, "INK_REQUIRED");
+            boolean purchased = userId != null && episodePurchaseRepository.existsByUserIdAndEpisodeId(userId, episode.getId());
+            String reason = purchased ? null : "INK_REQUIRED";
+            return new EpisodeAccessResponse(episode.getEpisodeNumber(), episode.getTitle(), purchased, reason);
         }
 
-        boolean accessible = episode.getEpisodeNumber() == 1 || isLoggedIn;
+        boolean accessible = episode.getEpisodeNumber() == 1 || userId != null;
         String reason = accessible ? null : "LOGIN_REQUIRED";
         return new EpisodeAccessResponse(episode.getEpisodeNumber(), episode.getTitle(), accessible, reason);
     }
