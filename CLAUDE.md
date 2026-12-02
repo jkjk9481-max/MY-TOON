@@ -137,11 +137,13 @@
 - 실력은 기록으로 판단: 1(설명을 들어도 어려움) / 2(힌트로 해결) / 3(혼자 해결) / 4(며칠 뒤 상황을 바꿔도 혼자 해결).
   등급이 그대로면 AI가 난이도를 낮추거나 설명 방식을 바꿈
 
-| 항목 | 등급 | 근거 (최근 갱신 2026-11-30) |
+| 항목 | 등급 | 근거 (최근 갱신 2026-12-02) |
 |---|---|---|
 | 접근 규칙·상태 코드 설계 | 2 | 비회원 401/404는 표 없이 맞힘, 회원의 DRAFT 요청은 403으로 틀림(정답 404) |
 | 롤백과 변경 감지 (`refresh()`) | 2 | 힌트로 두 호출 흐름과 `noRollbackFor` 커밋까지 맞힘, "왜 문제인가"는 설명 필요 |
 | 테스트 데이터 준비 코드 | 미평가 | 빈칸 과제 문제 제시, 답 전 |
+| 동시성 경쟁 상태 설계 (UNIQUE + 롤백으로 중복 처리 방지) | 3 | race condition을 스스로 짚고, UNIQUE+`@Transactional` 롤백 조합을 직접 제안·구현(TODO 1~5 거의 혼자 완성) |
+| `TransactionTemplate`/`flush()` 내부 동작 (커밋 시점 예외 포장) | 2 | `flush()` 생략 시 문제를 처음엔 틀렸으나(2026-12-02) 힌트 후 "catch 못 잡음"까지 추론, `TransactionSystemException` 포장 이유는 AI 설명 필요 |
 
 ## 확정된 설계 결정 (Phase 1 로그인)
 - 회원가입/로그인은 Google/Kakao 소셜 로그인만 사용 (아이디·비밀번호 없음). 최초 로그인 시 자동 가입.
@@ -449,6 +451,60 @@
   2. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 그때 원인 제대로 파고들 것
   3. 그 다음 Phase 2: 미리보기 회차를 잉크로 구매하는 흐름(요구사항 분석부터)
 
+## 2026-12-02 세션 결과 (Phase 2 — 미리보기 회차 잉크 구매 API, 커밋 bfdcedf/bd1b3a6/9e64d79)
+- **요구사항 분석 완료 (도윤이 결정, Socratic 질문으로 단계별 진행)**: PREVIEW 회차를 클릭하면 모달로
+  "잉크 사용이 필요한 회차" 안내 → 잉크 충분하면 "잉크 사용하기", 부족하면 "충전하기"(→ 일일 미션 안내로
+  연결, 실제 결제/다른 충전 수단은 범위 밖으로 명시적으로 제외). 이미 구매한 회차는 PUBLIC 전환 전까지
+  모달 없이 바로 입장(재구매·추가 차감 없음). "미리보기 최대 2회차까지"는 독자별 구매 개수 제한이 아니라
+  **작품당 PREVIEW 회차 자체를 1~2개로 운영**하겠다는 뜻이라는 걸 도윤이 직접 정정 → 구매 개수 제한
+  로직 자체가 불필요해짐
+- **동시성 설계(도윤이 단계적으로 직접 도달)**: "잉크 사용하기"를 두 번 거의 동시에 누르면 어떻게 되는지
+  질문 → 도윤이 "둘 다 통과해서 2번 차감될 것 같다"로 race condition을 스스로 짚음 → 해결 방향으로
+  `episode_purchases` 테이블에 `UNIQUE(user_id, episode_id)`(`episode_read_history`와 동일 패턴) 제안 →
+  경쟁에서 진 요청을 에러로 보여줄지(A안) 성공처럼 처리할지(B안) 물었을 때 "이미 성립된 구매에 에러 띄우면
+  기분만 나쁘다"는 이유로 B안 선택
+- **설계 승인 완료**: 새 테이블 `episode_purchases`(`user_id`/`episode_id`/`purchased_at`,
+  `UNIQUE(user_id, episode_id)`, 가격 컬럼은 지금 고정값이라 안 넣음 - YAGNI). `User.spendInk()`는
+  `Episode.updateStatus()`와 같은 이유로 **단순하게**(검사 없음), "잉크 충분한가" 검사는 서비스 계층에 둠
+  (엔티티에 HTTP 예외를 안 섞고, 나중에 다른 맥락—예: 관리자 강제 환불—에서도 재사용 가능하게). 엔드포인트
+  `POST /api/webtoons/{webtoonId}/episodes/{episodeId}/purchase`, 응답 `{"inkBalance": N}`
+- **구현 완료**: `V8__create_episode_purchases.sql`, `EpisodePurchase`/`EpisodePurchaseRepository`
+  (`webtoon` 패키지 — 완독 기록과 달리 "에피소드 접근 권한" 개념이라 `mission`이 아닌 `webtoon`에 배치),
+  `User.spendInk()`, `EpisodeController.purchase()` + `userId(Authentication)` 헬퍼(기존 `isLoggedIn`
+  boolean 기반 호출을 전부 `Long userId`로 교체), `EpisodeQueryService`/`EpisodeImageQueryService`가
+  `isLoggedIn` 대신 실제 구매 여부(`existsByUserIdAndEpisodeId`)로 PREVIEW 접근·`accessible`/`INK_REQUIRED`
+  판단. `EpisodePurchaseService.purchase()`는 **AI가 TODO 5개로 스캐폴딩만 만들고 도윤이 전부 직접 작성**
+  (PREVIEW 아니면 409 / 이미 구매면 잉크 안 건드리고 반환 / 잉크 부족 409 / `TransactionTemplate` 안에서
+  차감+저장+`flush()` / `DataIntegrityViolationException` catch 시 DB에서 잔액 재조회) — **3등급(거의 혼자
+  완성, 주석 용어 1곳만 수정 지도)**. `EpisodeImageService.upload()`의 `TransactionTemplate` 패턴을 그대로
+  재사용(self-invocation 문제 회피 목적도 동일)
+- **예측 질문 성공**: "잉크 4개 보유 중 구매 → 재요청" 시나리오에서 두 응답 모두 `inkBalance: 2`(차감 후
+  그대로 유지)로 정확히 예측
+- **이해도 퀴즈 2개**: ① 회차별로 다른 가격이 필요해지면 어디를 고쳐야 하는가 — 처음엔 "Service만 고치면
+  됨"으로 막연했다가 힌트 후 "`Episode` 엔티티에 가격 컬럼 추가" 정답(2등급). ② `flush()`를 안 하면 생기는
+  문제 — 처음엔 오답("데이터가 쌓이나")이었다가 힌트(커밋 시점에 지연된 INSERT가 실패하면?) 후 "catch가
+  못 잡을 수 있다"로 정답(2등급) — 실제 이유는 커밋 중 발생하는 제약 위반은 Spring이
+  `DataIntegrityViolationException`이 아니라 `TransactionSystemException`으로 포장해서 던지기 때문
+  (AI가 이 내부 동작은 직접 설명, 도윤은 "못 잡을 것 같다"는 결론까지만 스스로 추론)
+- **테스트 작성 완료**: `EpisodePurchaseControllerIntegrationTest` 6개(정상 구매/재구매 멱등/잉크 부족 409/
+  PREVIEW 아닌 회차 409/비회원 401/존재하지 않는 회차 404) — `EpisodeControllerIntegrationTest`처럼
+  고정 `userId=1L` 대신 **실제 `User` 엔티티를 매 테스트마다 생성**(`User.builder().inkBalance(n).build()`로
+  잉크 잔액을 직접 지정) — 구매 로직이 실제 DB의 유저 잔액을 읽기 때문에 고정 id로는 검증 불가능했음.
+  `./gradlew test` 전체 **122개 BUILD SUCCESSFUL**
+- **커밋 3개로 분리**: 스캐폴딩(bfdcedf, TODO 비워둔 채로 커밋 — 도윤이 "커밋 먼저" 요청) →
+  `purchase()` 구현(bd1b3a6) → 테스트(9e64d79). `codex.note`/`output/`는 매번 untracked로 제외(용도
+  불명, 이번 작업과 무관)
+- **다음 세션 시작 시 최우선 복습**: `flush()` — 도윤이 직접 "더 공부해야 할듯, 다음엔 flush 알고 시작하자"고
+  요청함. Hibernate가 SQL을 "할 일 목록"에 쌓아뒀다가 언제 실제로 DB에 보내는지(AUTO 플러시 시점: 커밋 전,
+  또는 JPQL/Criteria 쿼리 실행 전 — 이번처럼 명시적으로 부르지 않아도 결국 나가긴 하지만 **그 타이밍이
+  catch 블록 안인지 밖인지가 갈린다**는 것), 그리고 그게 왜 `TransactionSystemException` vs
+  `DataIntegrityViolationException` 포장 차이로 이어지는지부터 다시 설명하고 시작할 것
+- 다음 순서:
+  1. 프론트 연동: PREVIEW 클릭 모달(잉크 사용하기/충전하기 분기), 구매 성공 후 잔액 갱신
+  2. Phase 2 남은 항목: 예약 무료 공개(공개 일시 컬럼, V6 설계 결정에 미뤄둔 부분), 사용/구매 내역 조회 화면
+  3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
+  4. `/error` 401 변환 의심 문제 — 실제 서버로 미확인 상태 계속 보류 중 (2026-11-28부터)
+
 ## 2026-11-28 세션 결과 (지난 기록)
 - 구현(컴파일만 성공, **테스트 미실행** — 작업 셸에 `DB_PASSWORD` 없음): 독자용 회차 이미지 조회 API
   `GET /api/webtoons/{webtoonId}/episodes/{episodeId}/images`(순서 목록), `.../images/{order}`(파일).
@@ -472,8 +528,10 @@
 - ~~최우선 1 (미션 기능 코드 설명 재개)~~ **→ 2026-12-01 완료** (위 "2026-12-01 세션 결과" 참고)
 - ~~최우선 1 (미션 기능 통합 테스트 작성)~~ **→ 2026-12-01 완료** (위 "2026-12-01 세션 결과" 참고,
   `MissionServiceTest` 6개, 전체 116개 BUILD SUCCESSFUL)
-- **최우선 1 (이어서)**: 독립 과제 후보(`nextStreak()` 변형 또는 보상 조건 변경) 또는 Phase 2(미리보기 잉크
-  구매 흐름 요구사항 분석)로 다음 진도
+- ~~최우선 1 (Phase 2 — 미리보기 잉크 구매 흐름)~~ **→ 2026-12-02 완료** (위 "2026-12-02 세션 결과" 참고,
+  요구사항 분석 → 설계 → 구현(핵심 조각 도윤 작성) → 테스트 6개, 전체 122개 BUILD SUCCESSFUL)
+- **최우선 1 (이어서)**: 프론트 연동(구매 모달) 또는 Phase 2 남은 항목(예약 무료 공개) 중 다음 진도
+  (위 "2026-12-02 세션 결과"의 "다음 순서" 참고)
 - `AuthService.refresh()` / `noRollbackFor` 범위 문제 — 2026-11-18(미해결) → 2026-11-22(힌트로 해결, 응용
   보강 필요 2등급) → 2026-11-30(재도전, 다시 2등급, "왜 잘못인가"는 여전히 설명 필요)까지 **총 3번 복습**.
   2026-11-30에 도윤이 "몇 번 복습했으니 다음 걸로 넘어가도 될 듯"이라고 직접 요청 → **더 이상 "최우선"으로
