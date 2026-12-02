@@ -37,36 +37,43 @@ public class EpisodePurchaseService {
 
         // TODO 1: episode.getStatus()가 PREVIEW가 아니면 ResponseStatusException(HttpStatus.CONFLICT, ...) 던지기
         // (구매 대상이 아닌 회차 - DRAFT/PUBLIC)
+        if(!EpisodeStatus.PREVIEW.equals(episode.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT , "미리보기 회차가 아닙니다.");
+        }
 
 
         // TODO 2: episodePurchaseRepository.existsByUserIdAndEpisodeId(userId, episodeId)가 true면
         // 이미 구매한 회차이므로 잉크를 건드리지 않고 그냥 현재 잔액을 반환하고 끝내기
         // (힌트: userRepository.findById(userId).orElseThrow().getInkBalance() 로 현재 잔액을 읽을 수 있음)
+        if(episodePurchaseRepository.existsByUserIdAndEpisodeId(userId, episodeId)) {
+            return userRepository.findById(userId)
+                    .orElseThrow().getInkBalance();
+        }
 
 
         User user = userRepository.findById(userId).orElseThrow();
 
         // TODO 3: user.getInkBalance()가 INK_COST보다 작으면 ResponseStatusException(HttpStatus.CONFLICT, ...) 던지기
         // (잉크 부족 - 프론트는 이 상태를 보고 "충전하기"로 분기)
+        if(user.getInkBalance() < INK_COST) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT , "잉크가 부족합니다");
+        }
 
 
         try {
             return transactionTemplate.execute(status -> {
                 // 이 람다 안이 하나의 트랜잭션이다. 경쟁에서 져서 예외가 나면 이 트랜잭션 전체가 롤백된다
-
-                // TODO 4: 여기서 세 가지를 순서대로:
-                //   ① user.spendInk(INK_COST) 호출 (잉크 차감)
-                //   ② episodePurchaseRepository.save(EpisodePurchase.builder().user(user).episode(episode).build())
-                //   ③ episodePurchaseRepository.flush() 호출
-                //      (flush를 안 하면 UNIQUE 위반이 이 메서드가 아니라 나중에 터져서 catch로 못 잡을 수 있음)
-
+                user.spendInk(INK_COST); // 메모리에있는 User객체의 잉크 필드값을 2줄인다 , 즉시 DB로 날라가는것이 아니라 , 나중에 UPDATE해야함
+                episodePurchaseRepository.save(EpisodePurchase.builder().user(user).episode(episode).build()); // 새 구매 기록 객체를 저장해달라고 요청하는거임 , 이것도 즉시 DB로 날라가는것이아님
+                episodePurchaseRepository.flush(); // 할 일 목록에 쌓여있던 (UPDATE + INSERT)들을 당장 실제로 DB에 전송하라고함 만약 INSERT가 UNIQUE 위반이면
+                // 거의 동시에 들어온 다른요청이 이미 같으 구매 기록을 넣어버린 상황이면 - DB가 거부하고 예외가 터짐
                 return user.getInkBalance();
             });
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException e) { // 이게 터졌다는건 이 요청의 트랜잭션 전체가 롤백됐다는 뜻
             // TODO 5: 거의 동시에 들어온 다른 요청이 먼저 구매를 끝낸 경우. 이 트랜잭션은 통째로 롤백되어
             // 잉크 차감도 취소됐다. 결과적으로 이미 구매가 성립된 상태이므로 에러 대신 현재(=다른 요청이
             // 차감한 뒤의) 잔액을 다시 읽어서 반환하기
-            return 0; // 이 줄을 지우고 올바른 값으로 바꿀 것
+            return userRepository.findById(userId).orElseThrow().getInkBalance();
         }
     }
 }
