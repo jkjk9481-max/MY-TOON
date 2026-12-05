@@ -499,8 +499,31 @@
   또는 JPQL/Criteria 쿼리 실행 전 — 이번처럼 명시적으로 부르지 않아도 결국 나가긴 하지만 **그 타이밍이
   catch 블록 안인지 밖인지가 갈린다**는 것), 그리고 그게 왜 `TransactionSystemException` vs
   `DataIntegrityViolationException` 포장 차이로 이어지는지부터 다시 설명하고 시작할 것
+- **⚠ 2026-12-05 정정 (위 퀴즈 ②의 AI 설명은 틀렸을 가능성이 큼, 코드 리딩 기준·실행 미검증)**:
+  `EpisodePurchase`는 `GenerationType.IDENTITY`라서 INSERT가 `save()` 순간 즉시 DB로 나감(11-30 이미지
+  재업로드 버그와 같은 원리) → UNIQUE 위반은 `save()` 줄에서 터지므로 `flush()`가 없어도 catch가 잡음.
+  `flush()`가 실제로 내보내는 건 대기 중인 `spendInk()`의 UPDATE뿐. 또 커밋도 `transactionTemplate.execute()`
+  안(=try 블록 안)에서 일어나므로 "커밋 때 터지면 catch 밖"이라는 설명도 틀림. 커밋 시점 예외가
+  `DataIntegrityViolationException`으로 변환되는지 `TransactionSystemException`인지는 미확인
+- **flush 복습 (2026-12-05, 보류)**: flush 정의("쌓인 SQL을 지금 DB로 보냄")는 정확(맞음). "save의 INSERT도 flush 때
+  간다"는 IDENTITY 예외를 놓침 → 설명 후 "IDENTITY는 DB가 id를 만들어서 바로 보낸다"까지 이해, SEQUENCE면
+  flush 줄에서 터진다는 것도 정답. 다만 한 번에 개념을 너무 많이 던져서(SEQUENCE·커밋 시점·예외 타입)
+  도윤이 혼란스러워함 → **다음엔 핵심 한 줄씩, 말보다 실행 로그로 보여주기**. 실험(SQL 로그로 INSERT가
+  UPDATE보다 먼저 나가는지 확인, `purchase_withEnoughInk_deductsTwoInk` + 환경변수
+  `LOGGING_LEVEL_ORG_HIBERNATE_SQL=DEBUG`)은 로컬 PostgreSQL 서비스(`postgresql-x64-18`)가 꺼져 있어
+  못 돌림(시작 유형은 자동인데 Stopped, 켜려면 관리자 권한 필요) → 다음 세션에 DB 켜고 이 실험부터
+- **내 잉크 잔액 조회 API (2026-12-05, 커밋 전, 테스트 미실행 — DB 꺼져 있어 컴파일만 확인)**:
+  구매 모달이 "사용하기/충전하기"를 고르려면 구매 **전에** 잔액을 알아야 하는데 조회 API가 없다는 구멍을
+  발견 → 도윤이 "알려주는 API를 만든다" + 주소 `GET /api/me/ink`를 직접 결정(URL에 userId 없음 — 토큰에서
+  꺼낸다는 것까지 답함, IDOR 위험은 AI가 설명). AI 제안·승인: 비회원 401(SecurityConfig `anyRequest`가 처리),
+  DB에 회원 없음 404. 새 파일: `MeController`, `InkBalanceResponse`, `UserQueryService`(조회 전용, AuthService와 분리),
+  `MeControllerIntegrationTest` 3개(200/401/404). `getInkBalance()` 본문은 **도윤이 빈칸 2개를 혼자 채움**
+  (`userId`, `NOT_FOUND`). 해석 질문에서 "없으면 메시지를 반환" → "예외를 던진다"로 보정.
+  예측 질문: "MeController에 isLoggedIn이 없으면 비회원은?" → 처음엔 "에러 난다"(위치 불명, 2/5), 힌트(SecurityConfig
+  4줄) 후 "`anyRequest().authenticated()`에 걸려 401, 컨트롤러 도달 안 함" 정답(4/5)
 - 다음 순서:
-  1. 프론트 연동: PREVIEW 클릭 모달(잉크 사용하기/충전하기 분기), 구매 성공 후 잔액 갱신
+  0. PostgreSQL 켠 뒤: `./gradlew test` 전체 실행(MeControllerIntegrationTest 포함) → flush 실험(보여주기만, 질문 1개)
+  1. 프론트 연동: PREVIEW 클릭 모달(`GET /api/me/ink`로 잔액 조회 → 잉크 사용하기/충전하기 분기), 구매 성공 후 잔액 갱신
   2. Phase 2 남은 항목: 예약 무료 공개(공개 일시 컬럼, V6 설계 결정에 미뤄둔 부분), 사용/구매 내역 조회 화면
   3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
   4. `/error` 401 변환 의심 문제 — 실제 서버로 미확인 상태 계속 보류 중 (2026-11-28부터)
