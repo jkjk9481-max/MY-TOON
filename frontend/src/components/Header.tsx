@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { useInk } from '../ink/InkContext'
 import './Header.css'
 
 const SCROLL_THRESHOLD_PX = 24
 
+function showRechargeInfo() {
+  // 실제 결제는 아직 없어서, 지금은 미션 설명만 띄운다. (나중에 전용 화면으로 교체 예정)
+  window.alert(
+    '잉크는 아직 결제로 충전할 수 없어요.\n\n' +
+      '그날 안 읽은 회차를 끝까지 읽으면 일일 미션 완료! 3일 연속 성공하면 잉크 2개를 받아요. (한 달에 한 번만)',
+  )
+}
+
 export default function Header() {
   const { auth, loginMock, logout } = useAuth()
+  const { inkBalance } = useInk()
   const [showLoginOptions, setShowLoginOptions] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
 
@@ -51,6 +61,10 @@ export default function Header() {
           {auth ? (
             <div className="header__user">
               <span>{auth.nickname}님</span>
+              <span className="header__ink">잉크 {inkBalance ?? '-'}개</span>
+              <button type="button" className="header__recharge-button" onClick={showRechargeInfo}>
+                충전하기
+              </button>
               <button type="button" className="header__logout-button" onClick={() => void logout()}>
                 로그아웃
               </button>

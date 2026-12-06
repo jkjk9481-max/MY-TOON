@@ -113,6 +113,34 @@
   line-height: 1.6;
 }
 
+.episode-viewer__purchase-button {
+  margin-top: 20px;
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.episode-viewer__purchase-button:hover:not(:disabled) {
+  background: var(--accent);
+}
+
+.episode-viewer__purchase-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.episode-viewer__purchase-error {
+  margin: 10px 0 0;
+  color: #ff8080;
+  font-size: 13px;
+}
+
 .episode-viewer__nav {
   position: sticky;
   bottom: 0;

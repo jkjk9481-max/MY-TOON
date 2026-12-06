@@ -7,7 +7,7 @@ import './WebtoonDetailPage.css'
 // 실제 접근 제한(2화부터 로그인 필요)을 백엔드 EpisodeQueryService의 판정(accessible/reason)에 맡긴다.
 // 작품 제목/작가/소개/포스터는 아직 공개 조회 API가 없어 mock을 그대로 쓴다.
 export default function WebtoonDetailPage() {
-  const episodesState = useEpisodes(mockWebtoon.id)
+  const [episodesState] = useEpisodes(mockWebtoon.id)
   const firstEpisodeNumber =
     episodesState.status === 'success' ? episodesState.episodes[0]?.episodeNumber : undefined
 

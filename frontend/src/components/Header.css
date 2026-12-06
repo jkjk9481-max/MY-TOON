@@ -94,6 +94,28 @@
   font-size: 14px;
 }
 
+.header__ink {
+  color: var(--text-h);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.header__recharge-button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.header__recharge-button:hover {
+  border-color: var(--accent-border);
+  color: var(--text-h);
+}
+
 .header__login-dropdown {
   position: relative;
 }

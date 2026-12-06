@@ -7,7 +7,7 @@ import { heroSlides, mockWebtoon } from '../mock/data'
 import './MainPage.css'
 
 export default function MainPage() {
-  const episodesState = useEpisodes(mockWebtoon.id)
+  const [episodesState] = useEpisodes(mockWebtoon.id)
 
   // 작품 제목/작가/소개/표지는 아직 공개 조회 API가 없어 mock 유지, 1화는 정책상 항상 공개라 고정 링크로 둔다.
   const slides = heroSlides.map((webtoon) => ({

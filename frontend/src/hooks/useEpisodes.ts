@@ -8,9 +8,11 @@ export type EpisodesState =
   | { status: 'success'; episodes: EpisodeAccessResponse[] }
 
 // 세 화면(메인/작품 상세/뷰어)이 전부 같은 회차 목록+접근 가능 여부를 써서 훅으로 공용화했다.
-export function useEpisodes(webtoonId: number): EpisodesState {
+// reloadToken이 바뀌면 캐시 없이 다시 불러온다 (구매 성공 후 accessible 값을 최신화할 때 씀).
+export function useEpisodes(webtoonId: number): [EpisodesState, () => void] {
   const { auth } = useAuth()
   const [state, setState] = useState<EpisodesState>({ status: 'loading' })
+  const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -34,7 +36,11 @@ export function useEpisodes(webtoonId: number): EpisodesState {
     return () => {
       cancelled = true
     }
-  }, [webtoonId, auth?.accessToken])
+  }, [webtoonId, auth?.accessToken, reloadToken])
 
-  return state
+  function refetch() {
+    setReloadToken((token) => token + 1)
+  }
+
+  return [state, refetch]
 }

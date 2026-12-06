@@ -1,4 +1,8 @@
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
+import { useInk } from '../ink/InkContext'
+import { PurchaseError, purchaseEpisode } from '../api/episodes'
 import { useEpisodes } from '../hooks/useEpisodes'
 import { mockWebtoon } from '../mock/data'
 import './EpisodeViewerPage.css'
@@ -7,7 +11,12 @@ import './EpisodeViewerPage.css'
 // 여기서 막지 않으면 URL을 직접 쳐서 들어오는 비회원도 내용을 볼 수 있어버린다.
 export default function EpisodeViewerPage() {
   const { episodeNumber } = useParams<{ episodeNumber: string }>()
-  const episodesState = useEpisodes(mockWebtoon.id)
+  const { auth } = useAuth()
+  const { inkBalance, refresh: refreshInk } = useInk()
+  const [episodesState, refetchEpisodes] = useEpisodes(mockWebtoon.id)
+  const [purchaseState, setPurchaseState] = useState<
+    { status: 'idle' } | { status: 'pending' } | { status: 'error'; message: string }
+  >({ status: 'idle' })
 
   if (episodesState.status === 'loading') {
     return (
@@ -48,6 +57,26 @@ export default function EpisodeViewerPage() {
 
   const prevEpisode = episodes[episodeIndex - 1]
   const nextEpisode = episodes[episodeIndex + 1]
+  const episodeId = episode.id
+
+  async function handlePurchase() {
+    if (!auth) {
+      return
+    }
+    setPurchaseState({ status: 'pending' })
+    try {
+      await purchaseEpisode(mockWebtoon.id, episodeId, auth.accessToken)
+      await refreshInk()
+      refetchEpisodes()
+      setPurchaseState({ status: 'idle' })
+    } catch (error) {
+      const message =
+        error instanceof PurchaseError && error.status === 409
+          ? '잉크가 부족합니다. 충전 후 다시 시도해주세요.'
+          : '구매에 실패했습니다. 잠시 후 다시 시도해주세요.'
+      setPurchaseState({ status: 'error', message })
+    }
+  }
 
   return (
     <div className="episode-viewer">
@@ -67,9 +96,24 @@ export default function EpisodeViewerPage() {
             </p>
             <p className="episode-viewer__lock-description">
               {episode.reason === 'INK_REQUIRED'
-                ? '미리보기 회차는 잉크로 구매해야 볼 수 있어요. (구매 기능은 아직 준비 중입니다)'
+                ? `미리보기 회차는 잉크로 구매해야 볼 수 있어요. (내 잉크: ${inkBalance ?? '-'}개)`
                 : '2화부터는 로그인한 회원만 볼 수 있어요. 오른쪽 위 로그인 버튼을 눌러주세요.'}
             </p>
+            {episode.reason === 'INK_REQUIRED' && (
+              <>
+                <button
+                  type="button"
+                  className="episode-viewer__purchase-button"
+                  onClick={() => void handlePurchase()}
+                  disabled={purchaseState.status === 'pending'}
+                >
+                  {purchaseState.status === 'pending' ? '구매 중...' : '잉크로 사용하기 (2잉크)'}
+                </button>
+                {purchaseState.status === 'error' && (
+                  <p className="episode-viewer__purchase-error">{purchaseState.message}</p>
+                )}
+              </>
+            )}
           </div>
         ) : (
           // 실제 이미지 조회 API가 아직 없어서, 컷이 들어올 자리를 비율만 맞춰 보여주는 목업이다.
