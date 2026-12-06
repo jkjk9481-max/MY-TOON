@@ -172,4 +172,33 @@ class EpisodeControllerIntegrationTest {
         listEpisodes(0L, null)
                 .andExpect(status().isNotFound());
     }
+
+    private Episode newPreviewEpisodeWithFreeReleaseAt(
+            Webtoon webtoon, int number, String title, java.time.LocalDate freeReleaseAt) {
+        return episodeRepository.save(Episode.builder()
+                .webtoon(webtoon).episodeNumber(number).title(title).status(EpisodeStatus.PREVIEW)
+                .freeReleaseAt(freeReleaseAt).build());
+    }
+
+    @Test
+    @DisplayName("내일 무료 전환되는 PREVIEW 회차는 releasingTomorrow가 true")
+    void list_previewEpisodeReleasingTomorrow_flagIsTrue() throws Exception {
+        Webtoon webtoon = newWebtoon();
+        newPreviewEpisodeWithFreeReleaseAt(webtoon, 1, "1화", java.time.LocalDate.now().plusDays(1));
+
+        listEpisodes(webtoon.getId(), memberAuthHeader())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].releasingTomorrow").value(true));
+    }
+
+    @Test
+    @DisplayName("내일이 아닌 PREVIEW 회차는 releasingTomorrow가 false")
+    void list_previewEpisodeNotReleasingTomorrow_flagIsFalse() throws Exception {
+        Webtoon webtoon = newWebtoon();
+        newPreviewEpisodeWithFreeReleaseAt(webtoon, 1, "1화", java.time.LocalDate.now().plusDays(3));
+
+        listEpisodes(webtoon.getId(), memberAuthHeader())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].releasingTomorrow").value(false));
+    }
 }

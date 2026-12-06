@@ -1,6 +1,7 @@
 package com.mytoon.backend.webtoon.entity;
 
 import java.time.Instant;
+import java.time.LocalDate;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -65,6 +66,9 @@ public class Episode {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt; // 등록 시간
 
+    @Column(name = "free_release_at")
+    private LocalDate freeReleaseAt; // PREVIEW 회차가 무료(PUBLIC)로 자동 전환되는 날짜. PREVIEW를 거친 적 없으면 NULL
+
 
     public void updateTitle(String title){
         this.title = title;
@@ -72,6 +76,10 @@ public class Episode {
 
     public void updateStatus(EpisodeStatus status) {
         this.status = status;
+    }
+
+    public void updateFreeReleaseAt(LocalDate freeReleaseAt) {
+        this.freeReleaseAt = freeReleaseAt;
     }
 
 

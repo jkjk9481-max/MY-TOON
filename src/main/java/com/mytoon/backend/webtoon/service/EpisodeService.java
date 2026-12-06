@@ -1,5 +1,7 @@
 package com.mytoon.backend.webtoon.service;
 
+import java.time.LocalDate;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,6 +94,21 @@ public class EpisodeService {
         if (episodeImageRepository.countByEpisodeId(episodeId) == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미지가 없는 회차는 공개 상태로 전환할 수 없습니다.");
         }
+
+        // episode.getFreeReleaseAt() != null --> 이 회차가 예약일을 하나라도 가지고 있냐? 라는 뜻
+        // 이 회차 예약일이 현재보다 미래인가?
+        if (newStatus == EpisodeStatus.PUBLIC
+                && episode.getFreeReleaseAt() != null
+                && episode.getFreeReleaseAt().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "예약일 전에는 바꿀수없습니다");
+        }
+
+        // TODO 2: newStatus가 PREVIEW면, episode.updateFreeReleaseAt(...)으로
+        //         "오늘 + 7일"을 계산해서 저장하기
+        if(newStatus == EpisodeStatus.PREVIEW){
+            episode.updateFreeReleaseAt(LocalDate.now().plusDays(7));
+        }
+
 
         episode.updateStatus(newStatus);
         return episodeRepository.save(episode);

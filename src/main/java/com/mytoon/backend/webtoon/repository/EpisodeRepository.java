@@ -5,7 +5,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.mytoon.backend.webtoon.entity.Episode;
+import com.mytoon.backend.webtoon.entity.EpisodeStatus;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,4 +31,7 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
 
     // 독자용 회차 목록 조회: 번호 순서대로
     List<Episode> findByWebtoonIdOrderByEpisodeNumberAsc(Long webtoonId);
+
+    // 스케줄러가 "예약일이 지난 PREVIEW 회차"를 전체 웹툰 통틀어 찾을 때 씀
+    List<Episode> findByStatusAndFreeReleaseAtLessThanEqual(EpisodeStatus status, LocalDate date);
 }

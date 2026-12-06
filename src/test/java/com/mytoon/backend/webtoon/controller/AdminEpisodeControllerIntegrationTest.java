@@ -342,6 +342,50 @@ class AdminEpisodeControllerIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    private Episode newEpisodeWithFreeReleaseAt(
+            Webtoon webtoon, int number, String title, EpisodeStatus status, java.time.LocalDate freeReleaseAt) {
+        return episodeRepository.save(Episode.builder()
+                .webtoon(webtoon).episodeNumber(number).title(title).status(status)
+                .freeReleaseAt(freeReleaseAt).build());
+    }
+
+    @Test
+    @DisplayName("DRAFT -> PREVIEW 전환하면 free_release_at이 오늘+7일로 자동 설정된다")
+    void updateStatus_draftToPreview_setsFreeReleaseAtSevenDaysLater() throws Exception {
+        Webtoon webtoon = newWebtoon();
+        Episode ep = newEpisode(webtoon, 1, "프롤로그");
+        saveImage(ep);
+
+        patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PREVIEW\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.freeReleaseAt").value(java.time.LocalDate.now().plusDays(7).toString()));
+    }
+
+    @Test
+    @DisplayName("예약일이 아직 안 된 PREVIEW 회차는 수동 PUBLIC 전환도 409")
+    void updateStatus_previewToPublic_beforeFreeReleaseDate_returns409() throws Exception {
+        Webtoon webtoon = newWebtoon();
+        Episode ep = newEpisodeWithFreeReleaseAt(
+                webtoon, 1, "프롤로그", EpisodeStatus.PREVIEW, java.time.LocalDate.now().plusDays(1));
+        saveImage(ep);
+
+        patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PUBLIC\"}")
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("예약일이 지난 PREVIEW 회차는 수동 PUBLIC 전환이 그대로 허용된다")
+    void updateStatus_previewToPublic_afterFreeReleaseDate_returns200() throws Exception {
+        Webtoon webtoon = newWebtoon();
+        Episode ep = newEpisodeWithFreeReleaseAt(
+                webtoon, 1, "프롤로그", EpisodeStatus.PREVIEW, java.time.LocalDate.now().minusDays(1));
+        saveImage(ep);
+
+        patchStatus(webtoon.getId(), ep.getId(), "{\"status\":\"PUBLIC\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PUBLIC"));
+    }
+
     @Test
     @DisplayName("다른 작품 소속 회차는 404")
     void updateStatus_episodeOfOtherWebtoon_returns404() throws Exception {
