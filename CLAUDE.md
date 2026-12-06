@@ -170,6 +170,8 @@
 | 테스트 데이터 준비 코드 | 미평가 | 빈칸 과제 문제 제시, 답 전 |
 | 동시성 경쟁 상태 설계 (UNIQUE + 롤백으로 중복 처리 방지) | 3 | race condition을 스스로 짚고, UNIQUE+`@Transactional` 롤백 조합을 직접 제안·구현(TODO 1~5 거의 혼자 완성) |
 | `TransactionTemplate`/`flush()` 내부 동작 (커밋 시점 예외 포장) | 2 | `flush()` 생략 시 문제를 처음엔 틀렸으나(2026-12-02) 힌트 후 "catch 못 잡음"까지 추론, `TransactionSystemException` 포장 이유는 AI 설명 필요 |
+| 스케줄러 개념 (`@Scheduled`, 요청 없이 주기 실행) | 3 | 알람시계 비유 설명 후 본인 말로 정확히 재설명(2026-12-06) |
+| null 체크 + 날짜 비교 방향이 결합된 조건문 | 2 | `freeReleaseAt != null && isAfter(now)` — null 체크 누락, `isBefore`/`isAfter` 방향 혼동을 각각 따로는 고쳤지만 결합되니 혼란, 결국 AI가 완성 코드 제시(2026-12-06, 다음에 재확인 필요) |
 
 ## 확정된 설계 결정 (Phase 1 로그인)
 - 회원가입/로그인은 Google/Kakao 소셜 로그인만 사용 (아이디·비밀번호 없음). 최초 로그인 시 자동 가입.
@@ -603,6 +605,56 @@
   2. Phase 2 남은 항목: 예약 무료 공개(공개 일시 컬럼, V6 설계 결정에 미뤄둔 부분), 사용/구매 내역 조회 화면
   3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
   4. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 로컬 PostgreSQL 서비스가 꺼져 있어 미실행 상태 계속 보류 (2026-12-05부터)
+
+## 2026-12-06 세션 결과 (이어서 — 실제 브라우저 E2E 검증 + Phase 2 "예약 무료 공개" 기능, 커밋 전)
+- **실제 브라우저 구매 흐름 끝까지 검증 완료** (위 "다음 순서" 1번 해결): 로컬 DB에 `webtoons`/`episodes`가
+  0행이던 문제를 해결하기 위해, 커밋 안 되는 일회성 테스트(`ManualSeedSetup`, 실행 후 즉시 삭제)로 실제
+  ADMIN/USER 유저를 만들고 `JwtTokenProvider`로 진짜 유효한 토큰을 발급받음 → 그 토큰으로 관리자 API 호출해
+  실제 작품("국가특별대응단", id=1510) + 회차 2개(1화 PUBLIC, 2화 PREVIEW, 각 이미지 1장) 등록 → curl로
+  구매 API 전체 흐름 확인 → Playwright로 그 리더 토큰을 `localStorage`에 직접 주입(mock 로그인 대신 실제
+  토큰 사용)해서 실제 브라우저에서 PREVIEW 잠금 화면 → "잉크로 사용하기" 클릭 → 잠금 해제 + Header 잉크
+  잔액(4→2) 실시간 갱신까지 전부 스크린샷으로 확인. `mockWebtoon.id`를 테스트용으로 1510으로 잠깐 바꿨다가
+  확인 후 1로 원복(커밋 안 됨). 콘솔 에러 0건. 남겨둔 테스트용 데이터(ADMIN/리더 계정, 작품 1510)는 로컬
+  DB에 그대로 있음 — 다음에도 재사용 가능
+- **Phase 2 — 예약 무료 공개 기능 요구사항 분석 완료 (도윤이 Socratic 질문으로 단계별 결정)**:
+  주 2회 연재(1개 PUBLIC 즉시 공개 + 1개 PREVIEW 잉크 구매), PREVIEW는 **PREVIEW 전환 시각 기준 +7일,
+  시:분은 항상 00:00**(날짜만 의미 있음, 서버가 자동 계산 — 관리자가 날짜를 직접 입력하지 않음). 독자 화면은
+  평소엔 기존 문구 그대로, **무료 전환 하루 전만** 별도 안내. **예약일이 되기 전엔 관리자 수동 PUBLIC 전환도
+  막는다**(기존엔 언제든 수동 전환 가능했던 것에서 변경 — 예약일이 지난 뒤엔 수동 전환 허용, 스케줄러가
+  늦어도 문제 없게)
+- **새 개념 학습**: "스케줄러"(요청 없이 정해진 주기마다 스스로 실행되는 작업, Spring의 `@Scheduled`) —
+  알람시계 비유로 설명 후 본인 말로 정확히 재설명 성공(3등급). DB 컬럼 타입 결정 과정에서 NULL 허용 여부
+  (PREVIEW만 값 있음, 나머지는 NULL)와 DATE vs TIMESTAMP(시:분이 항상 고정값이라 의미 없다는 것)를 각각
+  스스로 추론해 정답. 도윤이 스스로 좋은 판단도 함: "스케줄러가 `updateStatus()`를 그대로 호출해도 되는가"
+  질문에 "문제없다"로 정확히 답함(스케줄러의 조회 조건 자체가 이미 날짜 통과 조건을 포함하므로 새로 만든
+  409 차단 규칙에 스스로 걸릴 일이 없음)
+- **설계 결정**: `episodes.free_release_at`(DATE, NULL 허용, V9 마이그레이션). 계산/차단 로직은 전부
+  `EpisodeService.updateStatus()` 안에 추가(새 메서드로 안 쪼갬). 스케줄러(`EpisodeReleaseScheduler`,
+  10분 주기)는 전용 레포지토리 쿼리(`findByStatusAndFreeReleaseAtLessThanEqual`)로 "예약일 지난 PREVIEW"를
+  찾아 기존 `updateStatus()`를 그대로 재사용해 PUBLIC 전환. 독자 응답(`EpisodeAccessResponse`)에
+  `releasingTomorrow`(boolean) 필드 추가, 관리자 응답(`EpisodeResponse`)에도 `freeReleaseAt` 노출
+- **구현(핵심 조각 2개는 도윤이 직접 작성, 빈칸 과제)**: `updateStatus()`의 "예약일 전 수동 전환 차단" 조건과
+  "PREVIEW 전환 시 오늘+7일 계산·저장" 두 줄. TODO 2(날짜 계산)는 **혼자 한 번에 정확히 작성**(3등급).
+  TODO 1(차단 조건)은 두 가지 실수를 연달아 함 — ① `!= null` 체크를 빼서 `freeReleaseAt`이 없는 회차에서
+  NPE 위험 ② `isBefore`/`isAfter` 방향을 반대로 씀(예약일이 "이미 지났을 때" 막아버리는 정반대 로직).
+  구체적 날짜 예시(12/13 vs 12/14)로 두 번 다시 확인시켰지만 결합된 상태로는 혼란스러워해서, 결국 AI가
+  완성 코드 제시 → 도윤이 그대로 받아들이고 이해함(**2등급, 다음에 비슷한 "null 체크 + 방향 비교" 조합이
+  나오면 재확인 필요**). 새 파일: `EpisodeReleaseScheduler`, `V9__add_episode_free_release_at.sql`,
+  `EpisodeReleaseSchedulerTest`(3개). 기존 파일 수정: `Episode`(필드+setter), `EpisodeRepository`(쿼리
+  추가), `EpisodeQueryService`/`EpisodeAccessResponse`(releasingTomorrow), `EpisodeResponse`(freeReleaseAt),
+  `MyToonApplication`(`@EnableScheduling`)
+- **테스트**: `AdminEpisodeControllerIntegrationTest` 3개 추가(자동 날짜 계산 확인, 예약일 전 수동 전환
+  409, 예약일 후 수동 전환 200), `EpisodeControllerIntegrationTest` 2개 추가(releasingTomorrow true/false).
+  전체 `./gradlew test` **133개 BUILD SUCCESSFUL**(기존 125 + 신규 8). 실제 브라우저 검증은 이번엔 안 함
+  (백엔드 로직만, 프론트 반영 전이라서)
+- **아직 안 한 것**: 프론트엔드에 `releasingTomorrow` 반영("내일부터 무료" 안내 문구) — 다음 세션 최우선
+- 다음 순서:
+  1. 프론트: `EpisodeAccessResponse.releasingTomorrow`를 `EpisodeViewerPage`의 잠금 화면에 반영(하루 전만
+     다른 문구)
+  2. Phase 2 남은 항목: 사용/구매 내역 조회 화면
+  3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
+  4. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 로컬 PostgreSQL 서비스가 꺼져 있어 미실행 상태 계속 보류 (2026-12-05부터)
+  5. 복습 후보: "null 체크 + 날짜 비교 방향"이 결합된 조건문 — 이번에 2등급으로 남음, 상황 바꿔서 재확인할 것
 
 ## 2026-11-28 세션 결과 (지난 기록)
 - 구현(컴파일만 성공, **테스트 미실행** — 작업 셸에 `DB_PASSWORD` 없음): 독자용 회차 이미지 조회 API
