@@ -647,10 +647,20 @@
   409, 예약일 후 수동 전환 200), `EpisodeControllerIntegrationTest` 2개 추가(releasingTomorrow true/false).
   전체 `./gradlew test` **133개 BUILD SUCCESSFUL**(기존 125 + 신규 8). 실제 브라우저 검증은 이번엔 안 함
   (백엔드 로직만, 프론트 반영 전이라서)
-- **아직 안 한 것**: 프론트엔드에 `releasingTomorrow` 반영("내일부터 무료" 안내 문구) — 다음 세션 최우선
+- **프론트 `releasingTomorrow` 반영 (2026-12-06, 커밋 3897d57, 브라우저 확인 전)**: `api/episodes.ts`의
+  `EpisodeAccessResponse`에 `releasingTomorrow: boolean` 추가, `EpisodeViewerPage`의 PREVIEW 잠금 화면에
+  `reason === 'INK_REQUIRED' && releasingTomorrow`일 때만 "내일부터 무료로 볼 수 있어요!" 한 줄 추가(기존 설명
+  문구·"잉크로 사용하기" 버튼은 그대로 유지), `EpisodeViewerPage.css`에 `.episode-viewer__lock-notice` 추가.
+  **문구 방식(안내 줄 추가 + 구매 버튼 유지)은 도윤이 답하기 전에 AI가 임의로 정함** — 바꾸고 싶으면 변경.
+  단순 UI 작업이라 코드 설명/퀴즈는 생략(지침 9번). `npm install` 후 `npx tsc -b` 통과(에러 0)까지만 확인.
+  **실제 화면 확인은 못 함**: 로컬 PostgreSQL 서비스(`postgresql-x64-18`)가 꺼져 있고(AI가 `Start-Service`
+  시도했으나 권한 부족) 셸에 `DB_PASSWORD`도 없었음
+- **다음 세션 시작점 (화면 확인)**: ① 관리자 권한 PowerShell로 `Start-Service postgresql-x64-18` ② 셸에
+  `DB_PASSWORD` 설정(비밀번호는 대화에 붙이지 말고 `! $env:DB_PASSWORD='...'`로) ③ 백엔드 실행 ④ 작품 1510
+  2화(PREVIEW)의 `episodes.free_release_at`을 내일 날짜로 바꿔 "내일부터 무료" 문구가 뜨는지 Playwright로 확인
+  (날짜를 내일이 아닌 값으로 두면 문구가 안 떠야 함 — 반대 경우도 확인) ⑤ 확인 후 `free_release_at` 원복
 - 다음 순서:
-  1. 프론트: `EpisodeAccessResponse.releasingTomorrow`를 `EpisodeViewerPage`의 잠금 화면에 반영(하루 전만
-     다른 문구)
+  1. 위 화면 확인(flush 실험도 DB를 켜는 김에 같이 가능)
   2. Phase 2 남은 항목: 사용/구매 내역 조회 화면
   3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
   4. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 로컬 PostgreSQL 서비스가 꺼져 있어 미실행 상태 계속 보류 (2026-12-05부터)
