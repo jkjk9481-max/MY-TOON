@@ -52,11 +52,11 @@ public class EpisodeQueryService {
         if (episode.getStatus() == EpisodeStatus.PREVIEW) {
             boolean purchased = userId != null && episodePurchaseRepository.existsByUserIdAndEpisodeId(userId, episode.getId());
             String reason = purchased ? null : "INK_REQUIRED";
-            return new EpisodeAccessResponse(episode.getEpisodeNumber(), episode.getTitle(), purchased, reason);
+            return new EpisodeAccessResponse(episode.getId(), episode.getEpisodeNumber(), episode.getTitle(), purchased, reason);
         }
 
         boolean accessible = episode.getEpisodeNumber() == 1 || userId != null;
         String reason = accessible ? null : "LOGIN_REQUIRED";
-        return new EpisodeAccessResponse(episode.getEpisodeNumber(), episode.getTitle(), accessible, reason);
+        return new EpisodeAccessResponse(episode.getId(), episode.getEpisodeNumber(), episode.getTitle(), accessible, reason);
     }
 }

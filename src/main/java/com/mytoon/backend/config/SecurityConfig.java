@@ -17,6 +17,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import com.mytoon.backend.security.JwtAuthenticationFilter;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
@@ -38,6 +39,10 @@ public class SecurityConfig {
                 .cors(Customizer.withDefaults()) // 아래 corsConfigurationSource 빈을 사용
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // ResponseStatusException이 던져지면 서블릿이 /error로 내부 재이동(forward)하는데,
+                        // 이 이동도 필터 체인을 다시 통과해서 anyRequest().authenticated()에 걸려 401로 덮어써진다.
+                        // 그래서 "에러 처리 중 이동"은 경로와 상관없이 그냥 통과시켜야 원래 상태 코드(404 등)가 살아남는다.
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN") // 관리자 API는 ADMIN만 (JWT의 role이 ROLE_ADMIN으로 등록됨)
                         .requestMatchers("/api/webtoons/**").permitAll() // 독자용 조회 API: 비회원도 호출 가능, 회원/비회원 구분은 Controller 안에서

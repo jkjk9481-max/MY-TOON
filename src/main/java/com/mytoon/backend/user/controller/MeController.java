@@ -22,6 +22,7 @@ public class MeController {
 
     @GetMapping("/ink")
     public InkBalanceResponse ink(Authentication authentication) {
+        // URL에 userId가 없는 이유는 로그인한 유저가 자기 id 대신 남의 id를 넣어서 요청해도 서버가 못 막을수도있다
         Long userId = (Long) authentication.getPrincipal();
         return new InkBalanceResponse(userQueryService.getInkBalance(userId));
     }

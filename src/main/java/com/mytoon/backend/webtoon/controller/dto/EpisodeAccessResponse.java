@@ -1,6 +1,7 @@
 package com.mytoon.backend.webtoon.controller.dto;
 
 public record EpisodeAccessResponse(
+        Long id, // 구매/완독/이미지 조회 API가 받는 실제 DB id (episodeNumber와는 다름)
         int episodeNumber,
         String title,
         boolean accessible, // 이 회차를 지금 이 사용자가 실제로 읽을 수 있는지
