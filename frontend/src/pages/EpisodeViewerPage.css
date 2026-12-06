@@ -113,6 +113,13 @@
   line-height: 1.6;
 }
 
+.episode-viewer__lock-notice {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
 .episode-viewer__purchase-button {
   margin-top: 20px;
   border: 1px solid var(--accent-border);

@@ -99,6 +99,9 @@ export default function EpisodeViewerPage() {
                 ? `미리보기 회차는 잉크로 구매해야 볼 수 있어요. (내 잉크: ${inkBalance ?? '-'}개)`
                 : '2화부터는 로그인한 회원만 볼 수 있어요. 오른쪽 위 로그인 버튼을 눌러주세요.'}
             </p>
+            {episode.reason === 'INK_REQUIRED' && episode.releasingTomorrow && (
+              <p className="episode-viewer__lock-notice">내일부터 무료로 볼 수 있어요!</p>
+            )}
             {episode.reason === 'INK_REQUIRED' && (
               <>
                 <button

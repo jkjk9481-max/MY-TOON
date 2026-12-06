@@ -7,6 +7,8 @@ export interface EpisodeAccessResponse {
   title: string
   accessible: boolean
   reason: 'LOGIN_REQUIRED' | 'INK_REQUIRED' | null
+  // 무료 전환(예약 공개) 하루 전이면 true. PREVIEW 회차에서만 의미가 있다.
+  releasingTomorrow: boolean
 }
 
 export function accessReasonLabel(reason: EpisodeAccessResponse['reason']): string {
