@@ -537,7 +537,57 @@
   1. 프론트 연동: PREVIEW 클릭 모달(`GET /api/me/ink`로 잔액 조회 → 잉크 사용하기/충전하기 분기), 구매 성공 후 잔액 갱신
   2. Phase 2 남은 항목: 예약 무료 공개(공개 일시 컬럼, V6 설계 결정에 미뤄둔 부분), 사용/구매 내역 조회 화면
   3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
-  4. `/error` 401 변환 의심 문제 — 실제 서버로 미확인 상태 계속 보류 중 (2026-11-28부터)
+  4. ~~`/error` 401 변환 의심 문제~~ **→ 2026-12-06에 실제 서버로 확인·수정 완료** (아래 "2026-12-06 세션 결과" 참고)
+
+## 2026-12-06 세션 결과 (`GET /api/me/ink` 코드 설명 + 프론트 구매 연동 + `/error` 401 버그 실제 확인·수정)
+- **GitHub pull**: 다른 환경(2026-12-05)에서 작업한 `GET /api/me/ink` 커밋을 pull. 로컬 `CLAUDE.md`에 커밋 안 된
+  변경(디버깅 훈련 방식 섹션)이 있어 먼저 커밋 후 merge(자동 병합, 충돌 없음). `./gradlew test` 전체 **125개
+  BUILD SUCCESSFUL** 확인(`MeControllerIntegrationTest` 3개 포함, 지난 세션에 테스트 미실행이었던 것 실행 완료)
+- **코드 설명 완료 (`MeController`/`UserQueryService`/`InkBalanceResponse`)**: 실행 흐름(Controller→Service→
+  Repository→DB) + `EpisodeController.userId()` 헬퍼와 비교(혼합 접근 엔드포인트는 `isLoggedIn()` 분기 필요,
+  `/api/me/**`는 `anyRequest().authenticated()`가 이미 걸러줘서 불필요). 이해도 퀴즈: ①`(Long) getPrincipal()`
+  캐스팅을 비회원이 통과하면 `ClassCastException`→500(힌트 후 정답, 2등급) ②`.orElseThrow()` 없이 `.get()`만
+  쓰면 `NoSuchElementException`→500(힌트 후 정답, 2등급) ③정지 회원 403 추가 시 수정 위치(바로 정답, 3등급)
+  ④`catch` 없이 404가 나가는 이유 — `ResponseStatusException`을 Spring의 기본 `ResponseStatusExceptionResolver`가
+  처리한다는 것(설명 후 본인 말로 요약 성공). **[[feedback_hint_style]] 메모리 신규 저장**: 힌트가 정답 필드명을
+  직접 언급해서 사용자가 중단시킴 — 이후 힌트는 개념/방향만 묻고 필드명은 언급 안 하도록 수정
+- **프론트 연동 요구사항·설계 (도윤이 단계적으로 결정)**: "사용하기"는 PREVIEW 뷰어 화면 안에, "충전하기"는
+  Header의 로그인 유저 영역에 항상 보이게 분리 배치. 잉크 잔액 상태는 `AuthContext`에 필드 추가 대신 **별도
+  `InkContext` 분리**로 결정(AI가 백엔드 `AuthService`/`UserQueryService` 분리와 같은 원칙으로 추천, 도윤이 모른다고
+  해서 설명 후 선택). "충전하기"는 지금은 결제가 없어 간단한 안내 팝업(alert)만, 전용 화면은 나중에
+- **구현**: `frontend/src/api/me.ts`(`fetchInkBalance`), `frontend/src/api/episodes.ts`에 `purchaseEpisode`/
+  `PurchaseError` 추가, `frontend/src/ink/InkContext.tsx`(신규, `AuthContext`와 분리된 잉크 잔액 전용 Context),
+  `useEpisodes` 훅이 `refetch`도 반환하도록 변경(튜플 `[state, refetch]`, 호출부 3곳 전부 수정), `Header`에
+  잉크 잔액+"충전하기" 버튼, `EpisodeViewerPage`의 INK_REQUIRED 잠금 화면에 "잉크로 사용하기" 버튼(구매 성공 시
+  `refreshInk()`+`refetchEpisodes()`로 Header·본문 동시 갱신, 409는 "잉크 부족" 안내)
+- **백엔드 DTO 변경(승인 받고 진행)**: `EpisodeAccessResponse`에 `id`(Long) 필드 추가 — 구매/완독/이미지 API가
+  받는 건 `episodeNumber`가 아니라 실제 DB id인데, 독자용 회차 목록 응답에 그 id가 없어서 프론트가 구매
+  API를 호출할 방법이 없었던 구멍을 프론트 작업 중 발견. `EpisodeQueryService.toResponse()` 두 곳에 `episode.getId()`
+  추가. 기존 테스트는 `jsonPath`로 특정 필드만 확인하는 방식이라 영향 없음(125개 그대로 통과)
+- **실제 브라우저 테스트로 버그 2건 발견·수정**:
+  1. `InkContext.refresh()`가 실패를 처리 안 해서 unhandled promise rejection(프론트 개발자 콘솔에 노출) — 바로 `try/catch` 추가
+  2. **2026-11-28부터 "미확인 추정"으로 보류 중이던 그 문제를 실제 서버로 재현·확인함**: `/api/webtoons/**`가
+     `permitAll()`인데도 존재하지 않는 webtoonId 요청 시 401이 응답됨(코드는 404를 던지는데). 원인:
+     `ResponseStatusException`이 터지면 서블릿이 `/error`로 내부 재이동(forward)하는데, 이 이동도 필터 체인을
+     다시 통과해서 `anyRequest().authenticated()`에 걸려 401로 덮어써짐(Security는 포워드된 디스패치에도
+     기본 적용됨). 도윤이 여러 힌트 후 본인 말로 정리: "서버가 에러 처리하러 /error로 이동하는데, 그 이동
+     자체가 인증 검사에 걸려서 401이 된다" (2등급). **수정**: `SecurityConfig`에
+     `.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()` 추가(경로 기반 `/error` permitAll보다 더
+     안전 — 에러 페이지 경로가 바뀌어도 안 깨짐). `./gradlew test` 125개 그대로 통과, 실제 서버 curl로
+     404 정상 응답 재확인 완료
+  3. (버그는 아니지만) 개발 중 **포트 충돌** 발견: 이전 세션에서 경로 오류로 죽지 않고 남아있던 Vite 프로세스가
+     5173을 점유해서 새 dev 서버가 5174로 올라갔고, 백엔드 CORS 허용 origin(`5173` 고정)과 안 맞아 CORS
+     에러가 났음 — 코드 문제가 아니라 좀비 프로세스 때문이었음, 프로세스 정리 후 해결
+- **한계(다음 세션 과제)**: 로컬 Postgres `mytoon` DB에 `webtoons`/`episodes`가 **0행**(지금까지 전부 프론트
+  mock이었고, 관리자 API로 실제 등록한 적이 없음) + "로그인 mock" 버튼이 가짜 토큰이라 백엔드 인증이 안 됨
+  → **구매 버튼 클릭까지 실제 브라우저로 끝까지 검증은 못 함**(사용자 승인하에 범위에서 제외, 백엔드 로직은
+  `EpisodePurchaseControllerIntegrationTest` 6개로 이미 검증됨)
+- 다음 순서:
+  1. 실제 작품/회차 데이터를 관리자 API로 등록(최소 1화 PUBLIC + 2화 PREVIEW) + 실제 로그인 수단(OAuth 앱
+     등록 또는 테스트용 JWT) 확보 → 그 다음에야 구매 버튼 끝까지 브라우저로 검증 가능
+  2. Phase 2 남은 항목: 예약 무료 공개(공개 일시 컬럼, V6 설계 결정에 미뤄둔 부분), 사용/구매 내역 조회 화면
+  3. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
+  4. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 로컬 PostgreSQL 서비스가 꺼져 있어 미실행 상태 계속 보류 (2026-12-05부터)
 
 ## 2026-11-28 세션 결과 (지난 기록)
 - 구현(컴파일만 성공, **테스트 미실행** — 작업 셸에 `DB_PASSWORD` 없음): 독자용 회차 이미지 조회 API
