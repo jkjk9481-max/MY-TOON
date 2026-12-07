@@ -70,8 +70,7 @@
   opacity: 0.5;
 }
 
-.header__login-button,
-.header__logout-button {
+.header__login-button {
   border: 1px solid var(--accent-border);
   background: var(--accent-bg);
   color: var(--text-h);
@@ -82,8 +81,7 @@
   transition: background 0.15s ease;
 }
 
-.header__login-button:hover,
-.header__logout-button:hover {
+.header__login-button:hover {
   background: var(--accent);
 }
 
@@ -116,8 +114,21 @@
   color: var(--text-h);
 }
 
-.header__login-dropdown {
+.header__login-dropdown,
+.header__user-dropdown {
   position: relative;
+}
+
+.header__nickname-button {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.header__nickname-button:hover {
+  color: var(--text-h);
 }
 
 .header__login-options {
@@ -147,6 +158,39 @@
 }
 
 .header__login-options button:hover {
+  border-color: var(--accent-border);
+}
+
+.header__user-options {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  width: 160px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.header__user-options a,
+.header__user-options button {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: none;
+}
+
+.header__user-options a:hover,
+.header__user-options button:hover {
   border-color: var(--accent-border);
 }
 

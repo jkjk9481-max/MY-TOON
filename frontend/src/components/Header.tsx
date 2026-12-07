@@ -18,6 +18,7 @@ export default function Header() {
   const { auth, loginMock, logout } = useAuth()
   const { inkBalance } = useInk()
   const [showLoginOptions, setShowLoginOptions] = useState(false)
+  const [showUserMenu, setShowUserMenu] = useState(false)
   const [isScrolled, setIsScrolled] = useState(false)
 
   // 히어로 배너 위에서는 투명하게 떠 있다가, 스크롤하면 기존 반투명+블러 스타일로 전환된다.
@@ -60,14 +61,35 @@ export default function Header() {
 
           {auth ? (
             <div className="header__user">
-              <span>{auth.nickname}님</span>
               <span className="header__ink">잉크 {inkBalance ?? '-'}개</span>
               <button type="button" className="header__recharge-button" onClick={showRechargeInfo}>
                 충전하기
               </button>
-              <button type="button" className="header__logout-button" onClick={() => void logout()}>
-                로그아웃
-              </button>
+              <div className="header__user-dropdown">
+                <button
+                  type="button"
+                  className="header__nickname-button"
+                  onClick={() => setShowUserMenu((v) => !v)}
+                >
+                  {auth.nickname}님
+                </button>
+                {showUserMenu && (
+                  <div className="header__user-options">
+                    <Link to="/my" onClick={() => setShowUserMenu(false)}>
+                      마이페이지
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowUserMenu(false)
+                        void logout()
+                      }}
+                    >
+                      로그아웃
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <div className="header__login-dropdown">

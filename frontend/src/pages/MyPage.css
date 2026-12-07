@@ -1,0 +1,93 @@
+.my-page {
+  padding: 48px 0 80px;
+  color: var(--text);
+}
+
+.my-page__title {
+  margin-bottom: 32px;
+  color: var(--text-h);
+}
+
+.my-page__section-title {
+  margin-bottom: 16px;
+  font-size: 18px;
+}
+
+.my-page__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 60px 0;
+  color: var(--text);
+  text-align: center;
+}
+
+.my-page__empty-emoji {
+  font-size: 36px;
+}
+
+.my-page__purchase-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.my-page__purchase-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.my-page__purchase-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.my-page__purchase-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.my-page__purchase-webtoon {
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0.8;
+}
+
+.my-page__purchase-episode {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.my-page__purchase-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.my-page__purchase-badge {
+  border: 1px solid var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.my-page__purchase-date {
+  font-size: 13px;
+  color: var(--text);
+  opacity: 0.7;
+}
