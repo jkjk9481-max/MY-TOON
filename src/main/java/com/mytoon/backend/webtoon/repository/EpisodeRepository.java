@@ -29,6 +29,9 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     // Optional -> 이 값은 없을수도있다
     Optional<Episode> findByIdAndWebtoonId(Long episodeId , Long webtoonId);
 
+    // 인물 등록 시 관리자가 내부 id 대신 익숙한 회차 번호로 "처음 등장한 회차"를 지정할 수 있게 함
+    Optional<Episode> findByWebtoonIdAndEpisodeNumber(Long webtoonId, int episodeNumber);
+
     // 독자용 회차 목록 조회: 번호 순서대로
     List<Episode> findByWebtoonIdOrderByEpisodeNumberAsc(Long webtoonId);
 

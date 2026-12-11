@@ -1,4 +1,4 @@
-package com.mytoon.backend.mission.entity;
+package com.mytoon.backend.webtoon.entity;
 
 import java.time.Instant;
 
@@ -17,7 +17,6 @@ import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.CreationTimestamp;
 
 import com.mytoon.backend.user.entity.User;
-import com.mytoon.backend.webtoon.entity.Episode;
 
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

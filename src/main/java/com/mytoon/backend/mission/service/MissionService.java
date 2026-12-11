@@ -8,11 +8,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.mytoon.backend.mission.entity.EpisodeReadHistory;
-import com.mytoon.backend.mission.repository.EpisodeReadHistoryRepository;
 import com.mytoon.backend.user.entity.User;
 import com.mytoon.backend.user.repository.UserRepository;
 import com.mytoon.backend.webtoon.entity.Episode;
+import com.mytoon.backend.webtoon.entity.EpisodeReadHistory;
+import com.mytoon.backend.webtoon.repository.EpisodeReadHistoryRepository;
 import com.mytoon.backend.webtoon.repository.EpisodeRepository;
 
 import lombok.RequiredArgsConstructor;
