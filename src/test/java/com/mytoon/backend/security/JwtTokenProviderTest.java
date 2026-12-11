@@ -39,7 +39,12 @@ class JwtTokenProviderTest {
     @DisplayName("서명이 깨진(위조된) 토큰은 검증에 실패한다")
     void validateToken_tamperedToken_returnsFalse() {
         String token = jwtTokenProvider.generateAccessToken(1L, Role.USER);
-        String tampered = token.substring(0, token.length() - 1) + (token.endsWith("a") ? "b" : "a");
+        // 맨 끝 글자만 바꾸면 Base64의 자투리(패딩) 비트를 건드려서 디코딩 결과가 운 좋게 똑같이 나올 수 있다.
+        // 중간 글자(payload 영역)를 바꾸면 서명 대상 자체가 달라져서 항상 검증에 실패한다.
+        int middleIndex = token.length() / 2;
+        char original = token.charAt(middleIndex);
+        char replacement = original == 'a' ? 'b' : 'a';
+        String tampered = token.substring(0, middleIndex) + replacement + token.substring(middleIndex + 1);
 
         assertThat(jwtTokenProvider.validateToken(tampered)).isFalse();
     }
