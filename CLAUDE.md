@@ -720,10 +720,71 @@
 - **커밋 2개**: 백엔드(`762b096`), 프론트(`74d63d5`)
 - 다음 순서:
   1. `JwtTokenProviderTest`의 tampered 토큰 테스트 불안정성 — 재현되면 원인 파고들기 (2026-12-01부터 보류 중)
+     **→ 2026-12-11에 재현·해결 완료** (아래 "2026-12-11 세션 결과" 참고)
   2. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 로컬 PostgreSQL 서비스는 이번에 켬, 다음 세션에 바로 가능
   3. 복습 후보: "null 체크 + 날짜 비교 방향"이 결합된 조건문 (2026-12-06부터 2등급, 재확인 필요)
   4. Phase 2 다음 항목 검토 (잉크 구매/예약 공개/구매내역까지 끝났으면 Phase 3 세계관 도감 쪽 요구사항
-     분석을 시작할 수도 있음 — 도윤과 상의)
+     분석을 시작할 수도 있음 — 도윤과 상의) **→ 2026-12-11에 Phase 3(세계관 도감 - 등장인물) 착수** (아래 참고)
+
+## 2026-12-11 세션 결과 (Phase 3 착수 — 세계관 도감 "등장인물" 기능, 커밋 aca366b/ad3811a)
+- **요구사항 분석 완료 (도윤이 Socratic 질문에 단계별로 답하며 결정)**: 범위를 등장인물 목록+상세정보로
+  한정(지도/사건기록은 나중). 상세 필드 4개: 이름/설명/특징/처음등장한 회차. 필요성은 "화수가 쌓이면서
+  독자가 인물을 까먹는 걸 막아주는 리마인더"(도윤이 직접 설명). 접근: **로그인 회원만**, **독자가 읽은
+  회차까지만**(스포일러 방지) — 그런데 "완독할 때마다 자동으로 바로 공개되면 재미가 떨어진다"는 지적을
+  도윤이 스스로 제기(이유: ①매화 자동 노출이라 특별함이 없음 ②독자가 아무것도 안 해도 열리니 성취감이
+  없음, 둘 다 해당)
+- **설계 결정**: 세 가지 대안(①카드를 직접 눌러야 수집되는 방식 ②몇 화 단위로 묶어서 공개 ③자동 공개+
+  배지만) 중 **①로 확정** — 완독하면 "자격"만 생기고, 목록에선 "???"로만 보이다가 독자가 카드를 직접
+  눌러야(`collect`) 진짜 내용이 열림. "자격 없는 인물은 목록에 아예 안 보여야 한다"는 것도 도윤이 먼저
+  정확히 짚음. GET으로 "조회+수집"을 한번에 처리하려던 걸, "GET은 서버 상태를 바꾸면 안 된다"는 원칙을
+  스스로 떠올려 POST로 분리하기로 직접 정정(힌트 후). 자격 없는/존재하지 않는 인물에 404(403이면 "존재는
+  하는데 권한 없음"이라 존재 자체가 새어나가서 — DRAFT 회차 때와 같은 이유, 도윤이 직접 재설명). 중복
+  수집 요청은 에러 없이 조용히 성공 처리(구매 멱등과 동일 패턴, 도윤이 직접 이어서 결정)
+- **테이블**: `characters`(webtoon_id FK, name, description, feature, **first_episode_id는 FK로 참조**
+  — "완독 여부 확인은 `episode_read_history`가 episode_id로 기록하니, Character도 숫자(회차번호) 대신
+  id를 저장해야 한번에 비교 가능"이라는 이유를 도윤이 구체적 예시(세진/2화/id=1255)로 직접 추론해서 이해).
+  `character_discoveries`(user_id, character_id, discovered_at, `UNIQUE(user_id, character_id)`) — 중복
+  수집 방지 이유와 UNIQUE 컬럼 조합도 구매/완독 기록 패턴을 스스로 연결해서 직접 도출
+- **API 3개**: `POST /api/admin/webtoons/{id}/characters`(등록, 회차는 내부 id 대신 `firstEpisodeNumber`로
+  받아서 서버가 조회 — 관리자 편의), `GET /api/webtoons/{id}/characters`(독자용 목록), `POST
+  .../characters/{id}/collect`(수집)
+- **구현 전 아키텍처 이슈 발견·수정**: "완독 여부"(`EpisodeReadHistory`)가 `mission` 패키지에 있어서,
+  Character 기능(`webtoon` 패키지)이 이걸 참조하면 `mission`↔`webtoon` 순환 의존이 생기는 걸 발견 →
+  `EpisodeReadHistory`/`EpisodeReadHistoryRepository`를 `webtoon` 패키지로 이동(테이블명은 그대로,
+  `MissionService` import만 수정). 도윤에게 "한쪽 방향으로만 의존이 흐르게 하는 게 좋다"는 원칙을
+  쉬운 비유로 재설명 후 본인 말로 요약시킴(2등급 — 원칙 자체는 이해, "왜 이 경우에 적용되는지"는 설명 들음)
+- **엔티티 네이밍 이슈**: 처음 `Character`로 만들었다가 `java.lang.Character`(자바 기본 클래스)와
+  이름이 겹쳐서 `StoryCharacter`로 바로 수정(컴파일은 되지만 혼란을 주는 네이밍이라 교체)
+- **독립 과제(`CharacterQueryService`의 `isEligible()`/`toResponse()`, 2등급 — 힌트로 해결, 여러 번
+  시도)**: `isEligible()`은 처음 `findById(userId)`로 작성(리포지토리의 "자기 자신 id"와 "userId 필드"를
+  혼동) → "findById의 id가 정확히 뭘 찾는 거냐" 힌트 후 `existsByUserIdAndEpisodeId`로 직접 수정, 이후
+  `return` 누락도 "항상 true면 규칙이 깨지지 않냐"는 힌트로 스스로 고침. `toResponse()`는 레코드 필드
+  순서/타입을 두 번에 걸쳐 수정(첫 시도: id 자리에 userId를 넣음, description/feature 양쪽에 getDescription()
+  중복, firstEpisodeNumber 자리에 Episode 객체 자체를 넣음, else 분기 없음 → 필드 하나씩 짚어주는 힌트
+  후 1차 수정했으나 `getFirstEpisode().getId()`를 그대로 씀(DB 고유id, 회차번호 아님 — Character 설계
+  때 배운 FK 구분을 거꾸로 다시 헷갈림) → 힌트로 `getEpisodeNumber()`로 교체, else 분기까지 추가해서
+  완성). 컴파일 성공
+- **테스트**: 전체 138개 중 137개 통과, 1개(`JwtTokenProviderTest`의 tampered 토큰 테스트) 실패 —
+  2026-12-01부터 "재현되면 원인 파고들기"로 보류해뒀던 바로 그 플레이키 테스트가 재현됨(Character 기능과
+  무관, 새 기능 자체 테스트는 아직 없음 — 다음 세션 과제)
+- **디버깅 훈련 완료(2026-12-02 합의 방식대로 — 에러만 먼저 보여주고 원인 설명 전 추론 유도)**: 실패
+  메시지(`Expecting value to be false but was true`)와 테스트 코드(마지막 한 글자만 바꿔서 위조)를 보여주고
+  "왜 가끔 통과하냐"를 질문 → 처음엔 "모르겠다" → Base64 인코딩(6비트/문자, 3바이트 단위 인코딩이라
+  마지막 글자가 자투리 비트를 가질 수 있다는 것) 설명 후 "맨 끝 대신 중간 글자를 바꾸면 되지 않냐"를
+  스스로 도출(2등급 — 개념 설명 후 응용은 혼자 성공). 수정(중간 인덱스 문자를 뒤집는 방식)하고 5회 연속
+  실행 + 전체 재실행으로 재발 확인, 전체 138개 BUILD SUCCESSFUL 확인
+- **커밋 2개 + push 완료**: `aca366b`(Character 도감 기능 + `EpisodeReadHistory` 패키지 이동),
+  `ad3811a`(JWT flaky 테스트 수정)
+- `codex.note`(2026-12-09 추가분) 확인: 도윤이 Claude Code(구현/학습)와 Codex(리뷰/검증)를 병행하기로
+  결정 — [[feedback_codex_collaboration]] 메모리로 저장함. 핵심 기능(인증/구매/트랜잭션급)은 Codex에게
+  별도 리뷰를 맡길 수 있음, 단순 UI는 생략
+- 다음 순서:
+  1. Character 기능 통합 테스트 작성(`AdminCharacterControllerIntegrationTest`, `CharacterControllerIntegrationTest`
+     — 등록/목록(자격없음 숨김·미수집 ???·수집됨 전체공개)/수집(멱등·404 두 종류)/비회원 401 등)
+  2. 관리자용 인물 수정/삭제 API가 필요한지 결정(지금은 등록만 있음)
+  3. 프론트 연동(도감 화면, "???" 카드 UI, 수집 버튼)은 범위 밖 — 필요 시점에 별도 요구사항 분석
+  4. flush 실험(SQL 로그로 INSERT/UPDATE 순서 확인) — 계속 보류 중 (2026-12-05부터)
+  5. 복습 후보: "null 체크 + 날짜 비교 방향"이 결합된 조건문 (2026-12-06부터 2등급, 재확인 필요)
 
 ## 2026-11-28 세션 결과 (지난 기록)
 - 구현(컴파일만 성공, **테스트 미실행** — 작업 셸에 `DB_PASSWORD` 없음): 독자용 회차 이미지 조회 API
